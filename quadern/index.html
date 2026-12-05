@@ -488,7 +488,7 @@ function calc(a,alid){
   const any=aps.some(p=>typeof r.p[p.id]==='number');
   const subs=a.blocs.map(b=>r2(b.aps.reduce((s,p)=>s+(typeof r.p[p.id]==='number'?r.p[p.id]:0),0)));
   const smax=a.blocs.map(b=>r2(b.aps.reduce((s,p)=>s+(+p.max||0),0)));
-  const tot=r2(subs.reduce((x,y)=>x+y,0));
+  const tot=r2(aps.reduce((s,p)=>s+(typeof r.p[p.id]==='number'?r.p[p.id]:0),0)); // suma exacta dels apartats (sense arrodonir els blocs)
   const n10=max?r2(tot/max*10):0;
   return {r,any,np:!!r.np,subs,smax,tot,max,n10};
 }
