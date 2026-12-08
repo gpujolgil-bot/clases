@@ -220,6 +220,7 @@ table.rt{width:100%;border-collapse:collapse;background:var(--card);font-variant
 .fxl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .fxl li{display:flex;align-items:center;gap:6px;justify-content:space-between}.fxl li a{color:var(--focus);overflow-wrap:anywhere}
 .fxl li.buitf{color:var(--soft)}.fxl .btn.sm{padding:1px 8px}
+table.lt .ltp{display:flex;gap:4px;flex-wrap:wrap}table.lt .ltp img{height:64px;border:1px solid var(--line);border-radius:4px;background:#fff}
 /* curs */
 .trims{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .trims button{border:0;border-right:1px solid var(--line);background:var(--card);padding:7px 12px;font-weight:700;cursor:pointer;color:var(--soft)}
@@ -375,6 +376,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
     <button id="bImpNotes">Importa notes (Excel/CSV)</button>
     <span class="sep"></span>
     <button id="bRubrica">📋 Rúbrica</button>
+    <button id="bLot">📎 Exàmens de la classe</button>
     <button id="bIA">✦ Corregeix amb Claude</button>
     <span class="sep"></span>
     <button class="pri" id="bInforme">Informe del grup (PDF)</button>
@@ -531,6 +533,17 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <textarea id="iaTaula" style="min-height:110px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace" placeholder="Alumne;1a;1b;…;Comentari&#10;K7P2Q;1,25;0,75;…;Punt fort: … Per millorar: …"></textarea>
       <p class="msg" id="iaMsg" style="margin:0"></p>
       <div class="dbtn"><button type="button" class="btn" id="iaImporta">Importa la taula</button><span class="sp"></span><button class="btn pri" value="fet">Tanca</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgLot" aria-labelledby="ltH" style="width:min(900px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t" id="ltTit"></div><h2 id="ltH">📎 Exàmens de tota la classe</h2></div></div>
+      <p style="margin:0;font-size:13.5px">Tria totes les fotos (o un PDF escanejat) <b>en ordre de llista</b>: primer les pàgines de l'alumne 1, després les del 2… S'ordenen pel nom del fitxer (les fotos del mòbil ja surten en l'ordre en què les fas). Desmarca qui no té examen i comprova que cada alumne té les seves pàgines abans de pujar.</p>
+      <div class="bar" style="margin:0"><button type="button" class="btn pri" id="ltTria">Tria les fotos o els PDF</button><label style="display:inline-flex;gap:6px;align-items:center;font-weight:700">Pàgines per examen <input type="number" id="ltPer" min="1" value="1" style="width:64px"></label><span class="msg" id="ltInfo"></span></div>
+      <input type="file" id="fLot" accept="image/*,application/pdf" multiple hidden>
+      <div class="rtw" style="max-height:46vh"><table class="rt lt"><thead><tr><th>Té examen</th><th>#</th><th>Alumne</th><th>Pàgines</th></tr></thead><tbody id="ltT"></tbody></table></div>
+      <p class="msg" id="ltMsg" style="margin:0"></p>
+      <div class="dbtn"><span class="sp"></span><button type="button" class="btn pri" id="ltPuja" disabled>Puja</button><button class="btn" value="fet">Tanca</button></div>
     </form>
   </dialog>
   <div id="informe"></div>
@@ -907,6 +920,44 @@ $('fRb').onchange=async()=>{const fs=[...$('fRb').files];if(!fs.length)return;co
   try{await pujaFitxers(fs,['Rúbriques',netNom(a.titol)],`Rúbrica · ${netNom(a.titol)}`,a.rubricaFitxers,t=>$('rbMsg').textContent=t);$('rbMsg').textContent='Rúbrica desada al Drive.'}
   catch(e){$('rbMsg').textContent='⚠ '+errFitxer(e)}finally{$('rbPuja').disabled=false;pintaFitxers($('rbFx'),a.rubricaFitxers,t=>$('rbMsg').textContent=t)}};
 $('bRubrica').onclick=obreRubrica;
+/* ====================== 📎 exàmens de tota la classe d'un cop (per ordre de llista) ====================== */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFJSW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let pdfP=null;
+function carregaPdfjs(){if(window.pdfjsLib)return Promise.resolve();if(!pdfP)pdfP=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=PDFJS;s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJSW;ok()};s.onerror=()=>{pdfP=null;ko(new Error('No s\'ha pogut carregar el lector de PDF (cal connexió a internet).'))};document.head.appendChild(s)});return pdfP}
+async function pagsPdf(f,onPas){await carregaPdfjs();const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,out=[];
+  for(let i=1;i<=doc.numPages;i++){onPas&&onPas(`Llegint ${f.name}: pàgina ${i} de ${doc.numPages}…`);const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),k=Math.min(2.5,2000/Math.max(v0.width,v0.height)),v=pg.getViewport({scale:k});
+    const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));out.push(new File([b],`${f.name.replace(/\.pdf$/i,'')}-p${String(i).padStart(3,'0')}.jpg`,{type:'image/jpeg'}))}
+  return out}
+const natCmp=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+let lot={pags:[],urls:[],te:[],per:1};
+function lotAssigna(){const g=G(),A_=[];let k=0;g.alumnes.forEach((al,i)=>{if(lot.te[i]){A_.push(lot.pags.slice(k,k+lot.per));k+=lot.per}else A_.push([])});return {A:A_,sobren:Math.max(0,lot.pags.length-k),falten:Math.max(0,k-lot.pags.length)}}
+function lotPinta(){const g=G(),a=A(),{A:As,sobren,falten}=lotAssigna();
+  const ja=i=>(((reg(a.id,g.alumnes[i].id)||{}).fitxers)||[]).length;
+  $('ltT').innerHTML=g.alumnes.map((al,i)=>`<tr><td><input type="checkbox" data-lte="${i}" ${lot.te[i]?'checked':''} aria-label="${esc(al.nom)} té examen"></td><td class="num">${i+1}</td><td>${esc(al.nom)}${ja(i)?` <span style="color:var(--soft);font-size:12px">(ja en té ${ja(i)})</span>`:''}</td><td><div class="ltp">${As[i].map(p=>`<img src="${lot.urls[lot.pags.indexOf(p)]}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join('')||(lot.te[i]?'<span style="color:var(--kot)">sense pàgines</span>':'<span style="color:var(--soft)">no té examen</span>')}</div></td></tr>`).join('');
+  $('ltT').querySelectorAll('[data-lte]').forEach(c=>c.onchange=()=>{lot.te[+c.dataset.lte]=c.checked;lotPinta()});
+  const n=As.filter(x=>x.length).length;
+  $('ltInfo').innerHTML=`${lot.pags.length} pàgines · ${lot.per} per examen · <b>${n} exàmens</b>.`+(sobren?` <span style="color:var(--kot)">Sobren ${sobren} pàgines al final: revisa les pàgines per examen o marca qui té examen.</span>`:'')+(falten?` <span style="color:var(--kot)">Falten pàgines: ${As.filter((x,i)=>lot.te[i]&&!x.length).length?`${As.filter((x,i)=>lot.te[i]&&!x.length).length} alumnes marcats no en tenen cap`:''}${As.some((x,i)=>x.length&&x.length<lot.per)?' i algun en té menys de '+lot.per:''}. Desmarca qui no té examen o revisa les pàgines per examen.</span>`:'');
+  $('ltPuja').disabled=!n;$('ltPuja').textContent=`Puja ${n} exàmens al Drive`;
+}
+function obreLot(){const g=G(),a=A();if(!g||!a){avisa('Tria un grup i una activitat.');return}
+  lot.urls.forEach(u=>URL.revokeObjectURL(u));lot={pags:[],urls:[],te:g.alumnes.map(al=>!calc(a,al.id).np),per:1};
+  $('ltTit').textContent=`${g.nom} · ${a.titol}`;$('ltMsg').textContent='';$('ltT').innerHTML='';$('ltInfo').textContent='Tria les fotos o els PDF dels exàmens.';$('ltPuja').disabled=true;$('ltPer').value=1;
+  const d=$('dlgLot');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}}
+$('bLot').onclick=()=>{if(!connectat()){avisa(errFitxer(new Error('sheets')));return}obreLot()};
+$('ltTria').onclick=()=>{$('fLot').value='';$('fLot').click()};
+$('fLot').onchange=async()=>{const fs=[...$('fLot').files].sort((x,y)=>natCmp(x.name,y.name));if(!fs.length)return;const m=$('ltMsg');
+  try{const P=[];for(const f of fs){if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))P.push(...await pagsPdf(f,t=>m.textContent=t));else if(/^image\//.test(f.type))P.push(f)}
+    lot.urls.forEach(u=>URL.revokeObjectURL(u));lot.pags=P;lot.urls=P.map(p=>URL.createObjectURL(p));
+    const n=lot.te.filter(Boolean).length;lot.per=n&&P.length%n===0?P.length/n:(lot.per||1);$('ltPer').value=lot.per;m.textContent='';lotPinta()}
+  catch(e){m.textContent='⚠ '+e.message}};
+$('ltPer').oninput=()=>{const v=parseInt($('ltPer').value,10);if(v>0){lot.per=v;if(lot.pags.length)lotPinta()}};
+$('ltPuja').onclick=async()=>{const g=G(),a=A(),{A:As}=lotAssigna(),m=$('ltMsg');$('ltPuja').disabled=true;let ok=0;
+  try{for(let i=0;i<g.alumnes.length;i++){if(!As[i].length)continue;const al=g.alumnes[i],r=reg(a.id,al.id,true);r.fitxers=r.fitxers||[];
+      await pujaFitxers(As[i],[netNom(g.nom),netNom(a.titol)],`${codiDe(al)} · ${netNom(a.titol)}`,r.fitxers,t=>m.textContent=`Alumne ${i+1}: ${t}`);ok++}
+    m.textContent=`✓ ${ok} exàmens desats al Drive. Ja els pots corregir amb Claude.`;m.style.color='var(--okt)';lotPinta()}
+  catch(e){m.textContent=`⚠ ${ok} exàmens desats; error a partir d'aquí: ${errFitxer(e)}`;m.style.color='var(--kot)'}finally{$('ltPuja').disabled=false}};
+
 // --- correcció amb Claude: petició (amb codis, sense noms) i importació de la taula
 function capsAps(a){const aps=[];a.blocs.forEach(b=>b.aps.forEach(p=>aps.push({p,b})));const n={};aps.forEach(x=>n[norm(x.p.l)]=(n[norm(x.p.l)]||0)+1);return aps.map(x=>({...x,h:n[norm(x.p.l)]>1?`${x.b.titol} ${x.p.l}`.replace(/;/g,','):String(x.p.l).replace(/;/g,',')}))}
 function peticioClaude(g,a){
