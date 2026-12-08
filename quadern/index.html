@@ -444,6 +444,9 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
         <h3>Institut i professor</h3>
         <div class="fila"><label>Institut<input type="text" id="cfgInst"></label><label>Professor/a<input type="text" id="cfgProf"></label><label>Curs<input type="text" id="cfgCurs" style="width:110px"></label></div>
         <button class="btn" id="bDesaCfg">Desa</button>
+        <h3 style="margin-top:18px">✦ Canvis fets per Claude</h3>
+        <p>El que ha fet el connector de Claude al quadern (notes, activitats noves, rúbriques i ajustos). Cada canvi es pot desfer.</p>
+        <div id="regClaude"></div>
         <h3 style="margin-top:18px">Exporta</h3>
         <p>Tots els comentaris i notes del grup actual (una fila per alumne i activitat) i la taula d'evolució (alumnes × activitats), per avaluar conjuntament.</p>
         <div class="bar"><button class="btn" id="bExpCom">Comentaris i evolució del grup (.xlsx)</button></div>
@@ -1394,7 +1397,7 @@ function construeixGrups(){
 }
 
 /* ====================== ⚙ DADES ====================== */
-function construeixDades(){pintaSeg();$('cfgInst').value=D.cfg.institut||'';$('cfgProf').value=D.cfg.professor||'';$('cfgCurs').value=D.cfg.curs||'';$('syUrl').value=SY.url||'';$('syClau').value=SY.token||'';pintaSyInfo()}
+function construeixDades(){pintaSeg();pintaRegClaude();$('cfgInst').value=D.cfg.institut||'';$('cfgProf').value=D.cfg.professor||'';$('cfgCurs').value=D.cfg.curs||'';$('syUrl').value=SY.url||'';$('syClau').value=SY.token||'';pintaSyInfo()}
 $('bDesaCfg').onclick=()=>{D.cfg.institut=$('cfgInst').value.trim();D.cfg.professor=$('cfgProf').value.trim();D.cfg.curs=$('cfgCurs').value.trim();save();pintaSels();avisa('Desat.')};
 function desaCopia(){const n=D.grups.reduce((s,g)=>s+g.alumnes.length,0);baixa(new Blob([JSON.stringify({app:'quadern-notes',...D},null,1)],{type:'application/json'}),`quadern_copia_${stamp()}.json`);avisa(`Còpia desada: ${D.grups.length} grups, ${n} alumnes, ${D.acts.length} activitats. Guarda-la al Drive de l'institut, mai a GitHub.`)}
 $('bDesa').onclick=desaCopia;$('bDesaRapid').onclick=desaCopia;
@@ -1404,7 +1407,7 @@ $('fCopia').onchange=async()=>{const fl=$('fCopia').files[0];if(!fl)return;try{c
   if(j.versio===3&&j.grups){pendent=j;if(D.grups.length)$('confCopia').classList.add('on');else aplicaCopia()}
   else if(j.app&&String(j.app).startsWith('notes-cinematica')&&j.alumnes){importaV2(j)}
   else throw 0}catch(e){avisa('Aquest fitxer no és una còpia del quadern.')}};
-function aplicaCopia(){const j=pendent;delete j.app;D={versio:3,cfg:j.cfg||{},grups:j.grups||[],acts:j.acts||[],regs:j.regs||{},ui:j.ui||{tab:'notes'}};pendent=null;$('confCopia').classList.remove('on');save();refresca();avisa(`Còpia carregada: ${D.grups.length} grups, ${D.acts.length} activitats.`)}
+function aplicaCopia(){const j=pendent;delete j.app;D={versio:3,cfg:j.cfg||{},grups:j.grups||[],acts:j.acts||[],regs:j.regs||{},registreClaude:j.registreClaude||[],ui:j.ui||{tab:'notes'}};pendent=null;$('confCopia').classList.remove('on');save();refresca();avisa(`Còpia carregada: ${D.grups.length} grups, ${D.acts.length} activitats.`)}
 $('bCopiaSi').onclick=aplicaCopia;$('bCopiaNo').onclick=()=>{pendent=null;$('confCopia').classList.remove('on')};
 function importaV2(j){
   // desament de la web anterior: s'afegeix al grup seleccionat (o a un de nou)
@@ -1428,7 +1431,7 @@ const KS='quadern-sheets';
 var SY={url:'',token:'',desat:'',hash:''};
 const desaSY=()=>programaDesat();
 const connectat=()=>!!(SY&&SY.url&&SY.token);
-const dadesSync=()=>({versio:3,cfg:D.cfg,grups:D.grups,acts:D.acts,regs:D.regs});
+const dadesSync=()=>({versio:3,cfg:D.cfg,grups:D.grups,acts:D.acts,regs:D.regs,...(D.registreClaude&&D.registreClaude.length?{registreClaude:D.registreClaude}:{})});
 function hashD(){const s=JSON.stringify(dadesSync());let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h.toString(36)+'.'+s.length}
 const horaDe=iso=>{if(!iso)return '';const d=new Date(iso),z=n=>String(n).padStart(2,'0');return `${d.getDate()}/${d.getMonth()+1} a les ${z(d.getHours())}:${z(d.getMinutes())}`};
 function estatSync(t,c){const e=$('syEstat');e.textContent=t||'';e.className='sy '+(c||'')}
@@ -1468,7 +1471,7 @@ function mostraConflicte(desat){
   $('syConf').hidden=false;estatSync('⚠ Cal decidir quina versió es queda','ko');
 }
 function aplicaRemota(j){
-  const ui=D.ui;D={versio:3,cfg:j.D.cfg||{},grups:j.D.grups||[],acts:j.D.acts||[],regs:j.D.regs||{},ui};
+  const ui=D.ui;D={versio:3,cfg:j.D.cfg||{},grups:j.D.grups||[],acts:j.D.acts||[],regs:j.D.regs||{},registreClaude:j.D.registreClaude||[],ui};
   SY.desat=j.desat;SY.hash=hashD();desaSY();$('syConf').hidden=true;refresca();
   estatSync('✓ Dades carregades del Sheets ('+horaDe(j.desat)+')','ok');
 }
@@ -1478,6 +1481,29 @@ async function carregaRemota(){
   catch(e){estatSync('⚠ '+errTxt(e),'ko')}
 }
 $('bSyCarrega').onclick=carregaRemota;
+/* ====================== ✦ registre de canvis del connector de Claude ====================== */
+function pintaRegClaude(){
+  const L=(D.registreClaude||[]).slice().reverse(),box=$('regClaude');if(!box)return;
+  if(!L.length){box.innerHTML='<p style="color:var(--soft);margin:0">Encara no n\'ha fet cap.</p>';return}
+  box.innerHTML=`<div class="rtw" style="max-height:300px"><table class="rt"><thead><tr><th>Quan</th><th>Canvi</th><th></th></tr></thead><tbody>${L.slice(0,60).map(r=>`<tr><td style="white-space:nowrap">${esc(new Date(r.data).toLocaleString('ca-ES',{dateStyle:'short',timeStyle:'short'}))}</td><td>${esc(r.text)}</td><td style="white-space:nowrap">${r.desfet?'<span style="color:var(--soft)">desfet</span>':r.desfer?`<button class="btn sm" data-rg="${esc(r.id)}">↶ Desfés</button>`:''}</td></tr>`).join('')}</tbody></table></div><span class="confirma" id="confRg"><span id="confRgTxt"></span> <button class="btn sm del" id="bRgSi">Sí, desfés</button><button class="btn sm" id="bRgNo">No</button></span>`;
+  box.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{const r=D.registreClaude.find(x=>x.id===b.dataset.rg);if(!r)return;
+    $('confRgTxt').textContent=desferTxt(r);$('confRg').classList.add('on');$('bRgNo').onclick=()=>$('confRg').classList.remove('on');
+    $('bRgSi').onclick=()=>{$('confRg').classList.remove('on');try{desfes(r);r.desfet=true;save();refresca();pintaRegClaude();avisa('Canvi desfet.')}catch(e){avisa('No s\'ha pogut desfer: '+e.message)}}});
+}
+function desferTxt(r){const d=r.desfer||{};
+  if(d.tipus==='crea'){const n=Object.values(D.regs[d.act]||{}).filter(x=>x&&(Object.keys(x.p||{}).length||x.np)).length;return `S'esborrarà l'activitat${n?` i les notes de ${n} alumnes que ja s'hi han posat`:''}.`}
+  if(d.tipus==='notes')return 'Les notes i el comentari d\'aquest alumne tornaran a ser els d\'abans del canvi.';
+  if(d.tipus==='rubrica')return 'La rúbrica tornarà a ser l\'anterior.';
+  if(d.tipus==='edita')return 'La data, el trimestre, el pes, el títol i les competències tornaran a ser els d\'abans.';
+  return 'Es desfarà aquest canvi.'}
+function desfes(r){const d=r.desfer||{},a=D.acts.find(x=>x.id===d.act);
+  if(d.tipus==='crea'){D.acts=D.acts.filter(x=>x.id!==d.act);delete D.regs[d.act];return}
+  if(!a)throw new Error('l\'activitat ja no existeix');
+  if(d.tipus==='notes'){const ab=d.abans||{};if(ab.nou){if(D.regs[a.id]){const f=(D.regs[a.id][d.al]||{}).fitxers;delete D.regs[a.id][d.al];if(f&&f.length)reg(a.id,d.al,true).fitxers=f}}else{const rg=reg(a.id,d.al,true);rg.p=JSON.parse(JSON.stringify(ab.p||{}));rg.com=ab.com||'';rg.obs=ab.obs||'';rg.np=!!ab.np}return}
+  if(d.tipus==='rubrica'){a.rubrica=d.abans||'';return}
+  if(d.tipus==='edita'){const ab=d.abans||{};a.titol=ab.titol;a.data=ab.data||'';a.tipus=ab.tipus;if(ab.trim!=null)a.trim=ab.trim;else delete a.trim;if(typeof ab.pes==='number')a.pes=ab.pes;else delete a.pes;(ab.blocs||[]).forEach((b,k)=>{if(a.blocs[k]){a.blocs[k].ce=b.ce||[];a.blocs[k].consell=b.consell||''}});return}
+  throw new Error('tipus desconegut')}
+
 // si s'ha desat des d'un altre lloc (un altre ordinador o el connector de Claude) i aquí no hi ha canvis pendents, carrega la versió nova
 let syMira=0;
 async function miraRemota(){
