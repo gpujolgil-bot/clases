@@ -253,6 +253,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
 .fitxa .ce .a{margin-top:0;font-size:11.5px;padding:1px 8px}
 .fitxa .fcap>div:first-child{flex:1;min-width:0}
 .fitxa .blk{break-inside:avoid}
+.fitxa.fc.pdfm{border:0;border-radius:0;padding:0;max-width:none;font-size:12px}.fitxa.fc.pdfm h3{margin:10px 0 4px;font-size:13px}.fitxa.fc.pdfm table.tc{font-size:11px}.fitxa.fc.pdfm table.tc td{padding:2px 5px}.fitxa.fc.pdfm .ce .d{font-size:10.5px}.fitxa.fc.pdfm .evo svg{width:560px;height:149px;max-height:none;display:block}.fitxa.fc.pdfm .com{font-size:12px;padding:6px 10px}.fitxa.fc.pdfm .trow .v{font-size:18px}.fitxa.fc.pdfm .trow>div{padding:3px 6px}.fitxa.fc.pdfm .peu{margin-top:6px}
 @media print{#printFitxes .fitxa .ce tr,#printFitxes .fitxa table.tc tr{break-inside:avoid}
   #printFitxes .fitxa.fc{font-size:12px}#printFitxes .fitxa.fc h3{margin:10px 0 4px}#printFitxes .fitxa.fc table.tc{font-size:11px}#printFitxes .fitxa.fc table.tc td{padding:3px 5px}#printFitxes .fitxa.fc .ce .d{font-size:10.5px}#printFitxes .fitxa.fc .evo svg{max-height:100px}#printFitxes .fitxa.fc h3{font-size:13px}#printFitxes .fitxa.fc .com{break-inside:avoid}#printFitxes .fitxa.fc .trow .v{font-size:18px}#printFitxes .fitxa.fc .fcap{margin-bottom:8px}#printFitxes .fitxa.fc .peu{margin-top:6px}#printFitxes .fitxa.fc .trow>div{padding:3px 6px}#printFitxes .fitxa.fc table.tc td{padding:2px 5px}#printFitxes .fitxa.fc .com{font-size:12px;padding:6px 10px}
   #informe table.ct{width:100%}#informe .ct th,#informe .ct td{position:static!important;padding:3px 4px;font-size:10px}#informe .ct td.tn,#informe .ct td.cn{font-size:11px}#informe .ct .nom{min-width:0;max-width:none;padding:2px 5px!important}#informe .ct thead tr:nth-child(2) th{max-width:none}}
@@ -404,6 +405,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <button class="pri" id="bCursInf">Informe del curs (PDF)</button>
       <button class="pri" id="bCursFitxes">Fitxes del curs de tots (PDF)</button>
       <button id="bCursXlsx">Excel del curs</button>
+      <button class="btn ok" id="bCursCorreu">✉ Envia les fitxes per correu</button>
     </div>
     <div id="cursBox"></div>
     <details class="ajuda" id="cursAjuda"><summary><b>Com es calcula</b></summary>
@@ -479,6 +481,15 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
     <form method="dialog" class="dlg" style="padding:12px 14px">
       <div class="dbtn"><button type="button" class="btn" id="fcAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="fcSeg" aria-label="Alumne següent">▸</button><span class="sp"></span><button type="button" class="btn pri" id="fcPdf">Aquesta fitxa (PDF)</button><button class="btn" value="fet">Tanca</button></div>
       <div id="fcBody" style="max-height:calc(100vh - 140px);overflow:auto"></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgCorreu" aria-labelledby="ecTit" style="width:min(820px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t">Fitxa del curs en PDF · des del teu compte</div><h2 id="ecTit">✉ Envia les fitxes per correu</h2></div></div>
+      <div id="ecBody" style="display:flex;flex-direction:column;gap:10px"></div>
+      <p class="msg" id="ecMsg" style="margin:0"></p>
+      <span class="confirma" id="ecConf"><span id="ecConfTxt"></span> <button type="button" class="btn sm del" id="ecSi">Sí, envia</button><button type="button" class="btn sm" id="ecNo">No</button></span>
+      <div class="dbtn"><button type="button" class="btn" id="ecProva" title="T'envia a tu el correu del primer alumne marcat">Envia'm una prova</button><span class="sp"></span><button type="button" class="btn pri" id="ecEnvia">Envia</button><button class="btn" value="fet">Tanca</button></div>
     </form>
   </dialog>
   <div id="informe"></div>
@@ -1000,6 +1011,66 @@ $('bCursXlsx').onclick=()=>{const g=G();if(!g||!window.XLSX)return;
   const ws=XLSX.utils.aoa_to_sheet([[g.nom+' · seguiment del curs'],[],cap,...rows]);ws['!cols']=[{wch:5},{wch:30},...L.map(()=>({wch:14})),{wch:9},{wch:9},{wch:9},{wch:11},...C.map(()=>({wch:12}))];
   const w2=XLSX.utils.aoa_to_sheet([['Codi','Competència específica'],...C.map(c=>[c.id,c.t])]);w2['!cols']=[{wch:8},{wch:120}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Curs');XLSX.utils.book_append_sheet(wb,w2,'Competències');XLSX.writeFile(wb,`curs_${slug(g.nom)}.xlsx`);avisa('Excel del curs descarregat.')};
+/* ====================== ✉ enviar la fitxa del curs per correu (via l'Apps Script del Sheets) ====================== */
+const H2P='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+let h2pP=null;
+function carregaH2P(){if(window.html2pdf)return Promise.resolve();if(!h2pP)h2pP=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=H2P;s.onload=()=>ok();s.onerror=()=>{h2pP=null;ko(new Error('No s\'ha pogut carregar el generador de PDF (cal connexió a internet).'))};document.head.appendChild(s)});return h2pP}
+async function pdfFitxa(html){
+  await carregaH2P();
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-12000px;top:0;width:760px;background:#fff';box.innerHTML=html;document.body.appendChild(box);
+  const el=box.firstElementChild;el.classList.add('pdfm');
+  await Promise.all([...el.querySelectorAll('svg')].map(svg=>{const vb=(svg.getAttribute('viewBox')||'0 0 640 170').split(/\s+/).map(Number);svg.setAttribute('width',vb[2]);svg.setAttribute('height',vb[3]);
+    const img=new Image();img.style.cssText='width:560px;height:auto;display:block';img.alt='';img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));svg.replaceWith(img);return img.decode().catch(()=>{})}));
+  try{const uri=await html2pdf().set({margin:[8,9,8,9],image:{type:'jpeg',quality:.9},html2canvas:{scale:2,backgroundColor:'#ffffff',logging:false},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['.blk','tr','.com']}}).from(el).outputPdf('datauristring');return uri.slice(uri.indexOf(',')+1)}
+  finally{box.remove()}
+}
+const reMail=/[^\s;,<>()"']+@[^\s;,<>()"']+\.[a-z]{2,}/i;
+const plantillaCorreu=(g)=>({assumpte:`${g.assignatura||g.nom} · Fitxa del curs`,
+  text:`Hola {nom},\n\nT'adjunto la teva fitxa del curs de ${g.assignatura||g.nom}: hi trobaràs les notes de cada trimestre, la teva evolució i el nivell de cada competència.\n\nSi tens cap dubte, en parlem a classe.\n\nSalutacions,\n${D.cfg.professor||'[el teu nom]'}`.trim()});
+function obreEnviament(){
+  const g=G();if(!g)return;
+  if(!connectat()){avisa('Per enviar correus cal connectar el Google Sheets a ⚙ Dades: els correus surten del teu compte a través del Sheets.');return}
+  const P=g.correu=g.correu||plantillaCorreu(g);
+  const files=g.alumnes.map((al,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ck" ${al.email?'checked':'disabled'} aria-label="Envia a ${esc(al.nom)}"></td><td>${esc(al.nom)}</td><td>${al.email?esc(al.email):'<span style="color:var(--kot)">sense correu</span>'}</td><td class="n">${(()=>{const n=notaCurs(g,al);return n!=null?fmt(n):'—'})()}</td><td class="est">${al.fitxaEnviada?'enviada el '+esc(dataCat(al.fitxaEnviada.slice(0,10))):''}</td></tr>`).join('');
+  $('ecBody').innerHTML=`<div class="fila" style="margin:0"><label style="flex:1;min-width:240px">Assumpte<input type="text" id="ecAss" value="${esc(P.assumpte)}"></label></div>
+  <label class="tx">Missatge <span>{nom} es canvia pel nom de cada alumne. La fitxa del curs va adjunta en PDF.</span><textarea id="ecTxt" style="min-height:150px;font-weight:400">${esc(P.text)}</textarea></label>
+  <div class="bar" style="margin:0"><button type="button" class="btn sm" id="ecTots">Marca'ls tots</button><button type="button" class="btn sm" id="ecCap">Desmarca'ls tots</button><span class="msg" id="ecN"></span></div>
+  <div class="rtw" style="max-height:38vh"><table class="rt" id="ecT"><thead><tr><th></th><th>Alumne</th><th>Correu</th><th>Curs</th><th>Estat</th></tr></thead><tbody>${files}</tbody></table></div>
+  ${g.alumnes.some(a=>!a.email)?'<p style="margin:0;font-size:12.5px;color:var(--soft)">Per afegir correus: a <b>👥 Grups i alumnes</b>, posa\'l a la mateixa línia del nom: <code>Cognoms, Nom; correu@inscamidemar.cat</code>.</p>':''}`;
+  const compta=()=>{const n=$('ecT').querySelectorAll('.ck:checked').length;$('ecN').textContent=`${n} seleccionats`;$('ecEnvia').textContent=`Envia a ${n} alumne${n===1?'':'s'}`;$('ecEnvia').disabled=!n};
+  $('ecAss').oninput=e=>{P.assumpte=e.target.value;save()};$('ecTxt').oninput=e=>{P.text=e.target.value;save()};
+  $('ecTots').onclick=()=>{$('ecT').querySelectorAll('.ck:not(:disabled)').forEach(c=>c.checked=true);compta()};
+  $('ecCap').onclick=()=>{$('ecT').querySelectorAll('.ck').forEach(c=>c.checked=false);compta()};
+  $('ecT').addEventListener('change',compta);compta();
+  $('ecConf').classList.remove('on');$('ecEnvia').hidden=false;
+  const d=$('dlgCorreu');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
+}
+async function enviaUn(g,al,prova){
+  const P=g.correu,nom=nomPila(al.nom);
+  const txt=P.text.replace(/\{nom\}/g,nom);
+  const html='<div style="font:14px/1.5 Arial,sans-serif;color:#1C1C22">'+esc(txt).replace(/\n/g,'<br>')+'</div>';
+  const pdf=await pdfFitxa(fitxaCursHTML(g,al));
+  const j=await crida({accio:'correu',prova:!!prova,to:al.email||'',assumpte:P.assumpte.replace(/\{nom\}/g,nom),text:txt,html,nomRemitent:D.cfg.professor||'',pdf,fitxer:`Fitxa del curs - ${al.nom.replace(/[\\/:*?"<>|]/g,'')}.pdf`});
+  if(!j.ok)throw new Error(j.error==='accio'?'actualitza':j.error||'error');
+  return j;
+}
+const errCorreu=e=>e.message==='actualitza'?'L\'Apps Script del Sheets encara no sap enviar correus: afegeix-hi la funció d\'enviament (mira les instruccions).':e.message==='adreça'?'Adreça de correu no vàlida.':e.message==='quota'?'Has arribat al límit de correus d\'avui del teu compte.':errTxt(e)||e.message;
+$('ecProva').onclick=async()=>{const g=G(),r=$('ecT').querySelector('.ck:checked');const i=r?+r.closest('tr').dataset.i:0;const b=$('ecProva');b.disabled=true;const t=b.textContent;b.textContent='Enviant…';
+  try{const j=await enviaUn(g,g.alumnes[i],true);avisaDlg(`Prova enviada a ${j.to||'el teu correu'} (amb la fitxa de: ${g.alumnes[i].nom}). Mira-la abans d'enviar a tothom.`)}catch(e){avisaDlg('⚠ '+errCorreu(e),true)}finally{b.disabled=false;b.textContent=t}};
+function avisaDlg(s,ko){const m=$('ecMsg');m.textContent=s;m.style.color=ko?'var(--kot)':'var(--okt)'}
+$('ecEnvia').onclick=()=>{const n=$('ecT').querySelectorAll('.ck:checked').length;$('ecConfTxt').textContent=`S'enviaran ${n} correus des del teu compte, cadascun amb la seva fitxa. Segur?`;$('ecConf').classList.add('on')};
+$('ecNo').onclick=()=>$('ecConf').classList.remove('on');
+$('ecSi').onclick=async()=>{
+  $('ecConf').classList.remove('on');const g=G(),rows=[...$('ecT').querySelectorAll('tr[data-i]')].filter(tr=>tr.querySelector('.ck:checked'));
+  $('ecEnvia').disabled=true;$('ecProva').disabled=true;let ok=0,ko=0;
+  for(const tr of rows){const al=g.alumnes[+tr.dataset.i],est=tr.querySelector('.est');est.textContent='enviant…';est.style.color='var(--migt)';
+    try{await enviaUn(g,al,false);al.fitxaEnviada=new Date().toISOString();est.textContent='✓ enviada';est.style.color='var(--okt)';tr.querySelector('.ck').checked=false;ok++;save()}
+    catch(e){est.textContent='✗ '+errCorreu(e);est.style.color='var(--kot)';ko++;if(e.message==='actualitza'||e.message==='quota'||e.message==='clau')break}}
+  $('ecProva').disabled=false;$('ecT').dispatchEvent(new Event('change'));
+  avisaDlg(`${ok} enviats${ko?`, ${ko} amb error`:''}.`,!!ko);
+};
+$('bCursCorreu').onclick=obreEnviament;
+
 
 
 /* ====================== exportacions ====================== */
@@ -1149,8 +1220,8 @@ function construeixGrups(){
   let h=`<div class="bar"><button class="btn pri" id="bNouGrup">+ Grup nou</button></div>`;
   if(D.grups.length)h+=`<div class="tw2"><table class="llista"><thead><tr><th>Grup</th><th>Nivell</th><th>Assignatura</th><th>Alumnes</th><th>Activitats</th><th></th></tr></thead><tbody>${D.grups.map(x=>`<tr class="${g&&x.id===g.id?'act':''}"><td><b>${esc(x.nom)}</b></td><td>${esc(x.nivell||'')}</td><td>${esc(x.assignatura||'')}</td><td>${x.alumnes.length}</td><td>${actsDe(x.id).length}</td><td class="acc"><button class="btn sm" data-tria="${x.id}">Tria</button></td></tr>`).join('')}</tbody></table></div>`;
   if(g)h+=`<div class="cfg"><div class="panell"><h3>Alumnes de «${esc(g.nom)}»</h3>
-    <p>Un alumne per línia (<code>Cognoms, Nom</code>). Si canvies l'ordre, corregeixes un nom o n'afegeixes, les notes es conserven.</p>
-    <textarea id="taAl" spellcheck="false" placeholder="Cognoms, Nom&#10;Cognoms, Nom&#10;…">${esc(g.alumnes.map(a=>a.nom).join('\n'))}</textarea>
+    <p>Un alumne per línia (<code>Cognoms, Nom</code>). Opcionalment, el seu correu a la mateixa línia: <code>Cognoms, Nom; correu@inscamidemar.cat</code>. Si canvies l'ordre, corregeixes un nom o n'afegeixes, les notes es conserven.</p>
+    <textarea id="taAl" spellcheck="false" placeholder="Cognoms, Nom; correu@inscamidemar.cat&#10;Cognoms, Nom&#10;…">${esc(g.alumnes.map(a=>a.nom+(a.email?'; '+a.email:'')).join('\n'))}</textarea>
     <div class="bar" style="margin-top:8px"><button class="btn pri" id="bDesaAl">Desa la llista</button><button class="btn" id="bImpAl">Importa d'un fitxer (CSV, Excel, ODS)</button><button class="btn" id="bExpAlC">Exporta CSV</button><button class="btn" id="bExpAlX">Exporta Excel</button></div>
     <input type="file" id="fAl" accept=".csv,.xlsx,.xls,.ods,.txt" hidden></div>
     <div class="panell"><h3>Dades del grup</h3>
@@ -1167,17 +1238,18 @@ function construeixGrups(){
   $('grupBox').querySelectorAll('[data-tria]').forEach(b=>b.onclick=()=>{D.ui.grup=b.dataset.tria;D.ui.act=null;save();refresca()});
   if(!g)return;
   $('bDesaAl').onclick=()=>{
-    const noms=$('taAl').value.split(/\r?\n/).map(l=>l.replace(/\s+,/g,',').trim()).filter(Boolean);
+    const lin=$('taAl').value.split(/\r?\n/).map(l=>{const m=l.match(reMail),em=m?m[0]:'';const n=(em?l.replace(em,''):l).replace(/[;<>\t]+/g,' ').replace(/\s+,/g,',').replace(/[\s,]+$/,'').replace(/\s+/g,' ').trim();return {n,em}}).filter(x=>x.n);
+    const noms=lin.map(x=>x.n);
     const vell=g.alumnes.slice(),usats=new Set(),nous=[];
-    noms.forEach((n,i)=>{let al=vell.find(a=>!usats.has(a.id)&&norm(a.nom)===norm(n));if(!al&&vell[i]&&!usats.has(vell[i].id)&&!noms.some(m=>norm(m)===norm(vell[i].nom)))al=vell[i];if(al){usats.add(al.id);nous.push({id:al.id,nom:n})}else nous.push({id:uid('al'),nom:n})});
+    lin.forEach(({n,em},i)=>{let al=vell.find(a=>!usats.has(a.id)&&norm(a.nom)===norm(n));if(!al&&vell[i]&&!usats.has(vell[i].id)&&!noms.some(m=>norm(m)===norm(vell[i].nom)))al=vell[i];const o=al?{...al,nom:n}:{id:uid('al'),nom:n};if(em)o.email=em;else delete o.email;if(al)usats.add(al.id);nous.push(o)});
     const tret=vell.filter(a=>!usats.has(a.id)).length;g.alumnes=nous;save();refresca();avisa(`Llista desada: ${nous.length} alumnes${tret?` (${tret} tret${tret>1?'s':''})`:''}.`);
   };
   $('bImpAl').onclick=()=>{$('fAl').value='';$('fAl').click()};
   $('fAl').onchange=async()=>{const fl=$('fAl').files[0];if(!fl)return;try{
     let R;if(/\.txt$/i.test(fl.name))R=(await fl.text()).split(/\r?\n/).map(l=>[l]);else R=await llegeixTaula(fl);
     let hi=R.findIndex(r=>r.some(c=>/^(alumne|alumnes|nom|nom i cognoms|cognoms)$/.test(norm(c)))),noms=[];
-    if(hi>=0){const cap=R[hi].map(norm),cC=cap.findIndex(c=>c==='cognoms'),cN=cap.findIndex(c=>c==='nom'),cA=cap.findIndex(c=>/^(alumne|alumnes|nom i cognoms)$/.test(c));
-      R.slice(hi+1).forEach(r=>{let n='';if(cA>=0)n=String(r[cA]||'');else if(cC>=0&&cN>=0&&r[cC])n=String(r[cC]).trim()+', '+String(r[cN]||'').trim();else if(cN>=0)n=String(r[cN]||'');n=n.replace(/\s+,/g,',').trim();if(n&&!/^(mitjana|total)/i.test(n))noms.push(n)})}
+    if(hi>=0){const cap=R[hi].map(norm),cC=cap.findIndex(c=>c==='cognoms'),cN=cap.findIndex(c=>c==='nom'),cA=cap.findIndex(c=>/^(alumne|alumnes|nom i cognoms)$/.test(c)),cE=cap.findIndex(c=>/^(correu|correu electronic|email|e-mail|adreca electronica|mail)$/.test(c));
+      R.slice(hi+1).forEach(r=>{let n='';if(cA>=0)n=String(r[cA]||'');else if(cC>=0&&cN>=0&&r[cC])n=String(r[cC]).trim()+', '+String(r[cN]||'').trim();else if(cN>=0)n=String(r[cN]||'');n=n.replace(/\s+,/g,',').trim();const em=cE>=0?String(r[cE]||'').trim():'';if(n&&!/^(mitjana|total)/i.test(n))noms.push(n+(reMail.test(em)?'; '+em:''))})}
     else R.forEach(r=>{const c=r.find(x=>typeof x==='string'&&/[a-zà-ú]/i.test(x)&&x.trim().length>3);if(c)noms.push(c.replace(/\s+,/g,',').trim())});
     if(!noms.length)throw 'No he trobat noms.';$('taAl').value=noms.join('\n');avisa(`${noms.length} noms llegits. Revisa'ls i prem «Desa la llista».`)}catch(e){avisa('No s\'ha pogut llegir: '+(typeof e==='string'?e:'format no reconegut.'))}};
   $('bExpAlC').onclick=()=>{const q=s=>/[;"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;baixa(new Blob(['﻿Núm;Alumne;Cognoms;Nom\r\n'+g.alumnes.map((a,i)=>{const[c,n]=a.nom.split(',');return [i+1,a.nom,(c||'').trim(),(n||'').trim()].map(x=>q(String(x))).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'}),`alumnes_${slug(g.nom)}.csv`)};
