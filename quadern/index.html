@@ -401,7 +401,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
 
   <!-- NOTES -->
   <section id="t-notes" role="tabpanel">
-    <div class="ajuda"><b>Entrar punts:</b> escriu els punts (0,5 o 0.5). <kbd>t</kbd> tot · <kbd>m</kbd> meitat · <kbd>q</kbd> 75 % (error de signe o unitats) · <kbd>0</kbd> res. <kbd>Enter</kbd> passa a l'apartat següent; les fletxes et mouen. Clica el <b>nom</b> d'un alumne (o ✎) per escriure-hi observacions, el comentari o marcar NP. <b>Es desa sol</b> en aquest navegador i, si l'has connectat, al Google Sheets.</div>
+    <div class="ajuda"><b>Entrar punts:</b> escriu els punts (0,5 o 0.5). <kbd>t</kbd> tot · <kbd>m</kbd> meitat · <kbd>q</kbd> 75 % (error de signe o unitats) · <kbd>0</kbd> res. A la competència lingüística: <kbd>e</kbd> AE · <kbd>n</kbd> AN · <kbd>s</kbd> AS · <kbd>i</kbd> NA. <kbd>Enter</kbd> passa a l'apartat següent; les fletxes et mouen. Clica el <b>nom</b> d'un alumne (o ✎) per escriure-hi observacions, el comentari o marcar NP. <b>Es desa sol</b> en aquest navegador i, si l'has connectat, al Google Sheets.</div>
     <div id="notesBox"></div>
   </section>
 
@@ -615,7 +615,14 @@ function plantillaCinematica(){
   ];
   return B.map(([t,c,aps],k)=>({id:'b'+(k+1),titol:t,consell:c,aps:aps.map(([l,m])=>({id:'p'+l,l,max:m}))}));
 }
-const TIPUS=['Examen','Exercici de classe','Deures','Simulacre','Pràctica','Treball','Altres'];
+const TIPUS=['Examen','Exercici de classe','Deures','Simulacre','Pràctica','Treball','Competència lingüística','Altres'];
+const esLing=a=>a&&a.tipus==='Competència lingüística';
+const LVAL={NA:3,AS:6,AN:8,AE:10},LKEY={i:'NA',s:'AS',n:'AN',e:'AE'};
+const LING=[
+ ['Correcció lingüística',{NA:'Fa molts errors que dificulten entendre el text.',AS:'Fa alguns errors, però el missatge s\'entén.',AN:'Fa pocs errors i escriu correctament.',AE:'Escriu amb molta correcció i precisió.'}],
+ ['Estructura i coherència',{NA:'Les idees estan desordenades o poc relacionades.',AS:'Organitza les idees de manera simple però entenedora.',AN:'Organitza bé les idees i usa connectors adequats.',AE:'Organitza les idees amb molta coherència i claredat.'}],
+ ['Expressió comunicativa',{NA:'Té dificultats per expressar-se o el registre no és l\'adequat.',AS:'S\'expressa de manera senzilla però adequada.',AN:'S\'expressa amb claredat i adequació.',AE:'S\'expressa amb riquesa, precisió i naturalitat.'}],
+ ['Vocabulari / lèxic',{NA:'El vocabulari és pobre i repetitiu; hi pot haver interferències.',AS:'El vocabulari és bàsic i superficial.',AN:'El vocabulari és ric i precís.',AE:'Vocabulari ric i precís; fa servir sinònims i antònims.'}]];
 
 /* ====================== estat ====================== */
 const KEY='quadern-notes-v3';
@@ -764,6 +771,7 @@ function onInput(ev){
   if(el.dataset.j===undefined)return;
   const i=+el.dataset.i,j=+el.dataset.j,p=APS[j],raw=el.value.trim().toLowerCase(),r=reg(a.id,g.alumnes[i].id,true);
   if(r.np&&raw!==''){r.np=false;avisa(`S'ha tret el NP de ${g.alumnes[i].nom} perquè li has posat nota.`)}
+  if(esLing(a)&&LKEY[raw]){r.p[p.id]=Math.min(p.max,LVAL[LKEY[raw]]);el.value=fmt(r.p[p.id],3);save();pinta(i);peuNotes();mou(i,j,1);return}
   if(['t','m','q','+','/'].includes(raw)){r.p[p.id]=parse(raw,p.max);el.value=fmt(r.p[p.id],3);save();pinta(i);peuNotes();mou(i,j,1);return}
   const x=parse(raw,p.max);
   if(x==null||isNaN(x)||x<0||x>p.max+1e-9)delete r.p[p.id];else r.p[p.id]=x;
@@ -879,10 +887,11 @@ function fitxaHTML(g,a,al){
   const multi=a.blocs.length>1;
   return `<article class="fitxa">
   <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">${esc(a.titol)}${a.data?' · '+esc(dataCat(a.data)):''}</div></div>
-  <div class="nota"><div class="t">Nota</div><div class="v">${nota}</div>${c.any&&!c.np&&c.max!==10?`<div class="pts">${fmt(c.tot)} de ${fmt(c.max)} punts</div>`:''}${q?`<span class="a ${q}">${q}</span>`:''}${cv.d!=null?`<div class="prog">${esc(pa.titol)}: ${fmt(cv.prev)} <b style="color:${cv.c==='up'?'#0E6A35':cv.c==='dn'?'#A8261D':'#62616B'}">${cv.txt}</b></div>`:''}</div></div>
-  ${c.any&&!c.np?`${multi?`<h3>Com t'ha anat cada part</h3><div class="exb">${ex}</div>`:''}${taula&&aps.length>1?`<h3>Punts per apartat</h3>${taula}`:''}`:'<p>No hi ha notes d\'aquesta activitat.</p>'}
-  ${c.any&&!c.np&&multi&&forts.length?`<h3>El que ja domines</h3><ul>${forts.map(b=>`<li>${esc(b.titol)}</li>`).join('')}</ul>`:''}
-  ${c.any&&!c.np&&multi&&febles.length?`<h3>El que has de repassar</h3><ul>${febles.map(x=>`<li><b>${esc(x.b.titol)} (${Math.round(x.p*100)} %).</b> ${esc(x.b.consell||'Repassa aquesta part i torna a fer-ne exercicis.')}</li>`).join('')}</ul>`:''}
+  <div class="nota"><div class="t">Nota</div><div class="v">${nota}</div>${c.any&&!c.np&&c.max!==10&&!esLing(a)?`<div class="pts">${fmt(c.tot)} de ${fmt(c.max)} punts</div>`:''}${q?`<span class="a ${q}">${q}</span>`:''}${cv.d!=null?`<div class="prog">${esc(pa.titol)}: ${fmt(cv.prev)} <b style="color:${cv.c==='up'?'#0E6A35':cv.c==='dn'?'#A8261D':'#62616B'}">${cv.txt}</b></div>`:''}</div></div>
+  ${esLing(a)&&c.any&&!c.np?`<h3>Competència lingüística</h3><table class="tc"><thead><tr><th>Aspecte</th><th style="text-align:center">Nivell</th><th>Què vol dir</th></tr></thead><tbody>${a.blocs.map(b=>{const p0=b.aps[0],v=c.r.p[p0.id],L=typeof v==='number'?assol(v):'',d=(LING.find(x=>x[0]===b.titol)||[0,{}])[1];return `<tr><td><b>${esc(b.titol)}</b></td><td style="text-align:center">${L?`<span class="a ${L}">${L}</span>`:'—'}</td><td>${esc(d[L]||'')}</td></tr>`}).join('')}</tbody></table>`:''}
+  ${!esLing(a)&&c.any&&!c.np?`${multi?`<h3>Com t'ha anat cada part</h3><div class="exb">${ex}</div>`:''}${taula&&aps.length>1?`<h3>Punts per apartat</h3>${taula}`:''}`:esLing(a)&&c.any&&!c.np?'':'<p>No hi ha notes d\'aquesta activitat.</p>'}
+  ${!esLing(a)&&c.any&&!c.np&&multi&&forts.length?`<h3>El que ja domines</h3><ul>${forts.map(b=>`<li>${esc(b.titol)}</li>`).join('')}</ul>`:''}
+  ${!esLing(a)&&c.any&&!c.np&&multi&&febles.length?`<h3>El que has de repassar</h3><ul>${febles.map(x=>`<li><b>${esc(x.b.titol)} (${Math.round(x.p*100)} %).</b> ${esc(x.b.consell||'Repassa aquesta part i torna a fer-ne exercicis.')}</li>`).join('')}</ul>`:''}
   ${com?`<h3>Comentari del professor</h3><div class="com">${esc(com)}</div>`:''}
   ${desglossHTML(g,al,trimDe(a))}
   ${evo?`<div class="blk"><h3>La teva evolució als exàmens (nota sobre 10)</h3><div class="evo">${evo}</div><div class="prog">Línia blava: les teves notes · Línia grisa: mitjana del grup · Línia vermella: el 5</div></div>`:''}
@@ -1217,6 +1226,7 @@ function construeixCurs(){
   <div><div class="k">Màxima · mínima</div><div class="v">${res.length?fmt(Math.max(...res))+' · '+fmt(Math.min(...res)):'—'}</div></div>
   <div><div class="k">Competències avaluades</div><div class="v">${CE.length} <small>de ${compDe(g).length}</small></div></div></div>`;
   h+=panellCriteris(g);
+  if(T&&critDe(g)&&critDe(g).some(c=>c.id==='tr')&&!actsTrim(g,T).some(esLing))h+=`<div class="bar" style="margin:-4px 0 10px"><button class="btn" id="bLing">+ Competència lingüística del ${TRN[T]} trimestre</button><span class="msg">Rúbrica del centre (4 aspectes, NA–AE). Compta dins de les competències transversals.</span></div>`;
   h+=`<div class="tw" style="max-height:calc(100vh - 230px)">${taulaCursHTML(g,T)}</div>`;
   h+=`<p class="ctnota">Clica el nom d'un alumne per veure la seva fitxa del curs. ${T?'Escriu el <b>pes</b> (%) de cada activitat a la fila de dalt: es desa sol.':'Per canviar els pesos, tria un trimestre.'} ${CE.length?'Passa el ratolí per sobre d\'una competència per veure-la sencera.':'Encara no hi ha cap exercici vinculat a cap competència: fes-ho a <b>✎ Activitats ▸ Edita</b>.'}</p>`;
   $('cursBox').innerHTML=h;
@@ -1224,6 +1234,9 @@ function construeixCurs(){
   t.addEventListener('click',ev=>{const b=ev.target.closest('[data-fc]');if(b)obreFitxaCurs(+b.dataset.fc)});
   t.querySelectorAll('[data-cat]').forEach(sel=>sel.onchange=()=>{const a=D.acts.find(x=>x.id===sel.dataset.cat);a.cat=a.cat||{};if(sel.value)a.cat[g.id]=sel.value;else delete a.cat[g.id];save();construeixCurs()});
   lligaCriteris(g);
+  const bl=$('bLing');if(bl)bl.onclick=()=>{const a={id:uid('ac'),titol:`Competència lingüística · ${TRN[T]} trimestre`,tipus:'Competència lingüística',data:'',trim:T,grups:[g.id],cat:{[g.id]:'tr'},compara:{},
+    blocs:LING.map(([nom,d])=>({id:uid('b'),titol:nom,consell:`AN: ${d.AN} AE: ${d.AE}`,ce:[],aps:[{id:uid('p'),l:nom.split(/[ /]/)[0],max:10}]}))};
+    D.acts.push(a);D.ui.act=a.id;save();refresca();mostra('notes');avisa('Creada. Posa el nivell de cada aspecte amb e (AE), n (AN), s (AS) o i (NA).')};
   t.querySelectorAll('[data-pes]').forEach(inp=>inp.onchange=()=>{const a=D.acts.find(x=>x.id===inp.dataset.pes);const v=parseFloat(inp.value.replace(',','.'));if(inp.value.trim()===''||isNaN(v))delete a.pes;else a.pes=Math.max(0,v);save();construeixCurs()});
 }
 $('trims').addEventListener('click',ev=>{const b=ev.target.closest('[data-tr]');if(!b)return;D.ui.trim=+b.dataset.tr;save();construeixCurs()});
@@ -1626,8 +1639,11 @@ function desferTxt(r){const d=r.desfer||{};
   if(d.tipus==='notes')return 'Les notes i el comentari d\'aquest alumne tornaran a ser els d\'abans del canvi.';
   if(d.tipus==='rubrica')return 'La rúbrica tornarà a ser l\'anterior.';
   if(d.tipus==='edita')return 'La data, el trimestre, el pes, el títol i les competències tornaran a ser els d\'abans.';
+  if(d.tipus==='criteris')return 'Els criteris de qualificació del grup i l\'apartat de cada activitat tornaran a ser els d\'abans.';
   return 'Es desfarà aquest canvi.'}
 function desfes(r){const d=r.desfer||{},a=D.acts.find(x=>x.id===d.act);
+  if(d.tipus==='criteris'){const g=D.grups.find(x=>x.id===d.grup);if(!g)throw new Error('el grup ja no existeix');const ab=d.abans||{};if(ab.crit)g.crit=ab.crit;else delete g.crit;
+    Object.entries(ab.cats||{}).forEach(([aid,c])=>{const x=D.acts.find(y=>y.id===aid);if(!x)return;x.cat=x.cat||{};if(c)x.cat[g.id]=c;else delete x.cat[g.id]});return}
   if(d.tipus==='crea'){D.acts=D.acts.filter(x=>x.id!==d.act);delete D.regs[d.act];return}
   if(!a)throw new Error('l\'activitat ja no existeix');
   if(d.tipus==='notes'){const ab=d.abans||{};if(ab.nou){if(D.regs[a.id]){const f=(D.regs[a.id][d.al]||{}).fitxers;delete D.regs[a.id][d.al];if(f&&f.length)reg(a.id,d.al,true).fitxers=f}}else{const rg=reg(a.id,d.al,true);rg.p=JSON.parse(JSON.stringify(ab.p||{}));rg.com=ab.com||'';rg.obs=ab.obs||'';rg.np=!!ab.np}return}
