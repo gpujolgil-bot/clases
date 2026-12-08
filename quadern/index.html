@@ -214,6 +214,12 @@ table.rt{width:100%;border-collapse:collapse;background:var(--card);font-variant
 .pbloc{border:1px solid var(--line);border-radius:12px;padding:14px}
 .pdet summary{cursor:pointer;color:var(--focus);font-weight:600;font-size:13px}
 .pdet[open] summary{margin-bottom:8px}
+/* fitxers */
+.fxbox{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.fxcap{font-size:13.5px}.fxcap span{color:var(--soft);font-size:12.5px}
+.fxl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.fxl li{display:flex;align-items:center;gap:6px;justify-content:space-between}.fxl li a{color:var(--focus);overflow-wrap:anywhere}
+.fxl li.buitf{color:var(--soft)}.fxl .btn.sm{padding:1px 8px}
 /* curs */
 .trims{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .trims button{border:0;border-right:1px solid var(--line);background:var(--card);padding:7px 12px;font-weight:700;cursor:pointer;color:var(--soft)}
@@ -368,6 +374,9 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
     <button id="bCopy">Copia la taula</button>
     <button id="bImpNotes">Importa notes (Excel/CSV)</button>
     <span class="sep"></span>
+    <button id="bRubrica">📋 Rúbrica</button>
+    <button id="bIA">✦ Corregeix amb Claude</button>
+    <span class="sep"></span>
     <button class="pri" id="bInforme">Informe del grup (PDF)</button>
     <button class="pri" id="bFitxesPdf">Totes les fitxes (PDF)</button>
     <span class="sep"></span>
@@ -474,6 +483,10 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <label class="chk"><input type="checkbox" id="dlgNp"> No presentat (NP)</label>
       <label class="tx">Observacions <span>Només per a tu: surten a l'informe del grup i a l'Excel, no a la fitxa de l'alumne.</span><textarea id="dlgObs"></textarea></label>
       <label class="tx">Comentari per a l'alumne <span>Surt a la seva fitxa.</span><textarea id="dlgCom"></textarea></label>
+      <div class="fxbox"><div class="fxcap"><b>Examen escanejat</b> <span>Fotos o PDF. Es desen al teu Google Drive amb el codi <b id="dlgCodi"></b>, sense el nom de l'alumne.</span></div>
+        <ul class="fxl" id="dlgFx"></ul>
+        <div class="bar" style="margin:0"><button type="button" class="btn sm" id="dlgPuja">📎 Adjunta fotos o PDF</button><span class="msg" id="dlgFxMsg"></span></div>
+        <input type="file" id="fFx" accept="image/*,application/pdf" multiple hidden></div>
       <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
     </form>
   </dialog>
@@ -490,6 +503,30 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <p class="msg" id="ecMsg" style="margin:0"></p>
       <span class="confirma" id="ecConf"><span id="ecConfTxt"></span> <button type="button" class="btn sm del" id="ecSi">Sí, envia</button><button type="button" class="btn sm" id="ecNo">No</button></span>
       <div class="dbtn"><button type="button" class="btn" id="ecProva" title="T'envia a tu el correu del primer alumne marcat">Envia'm una prova</button><span class="sp"></span><button type="button" class="btn pri" id="ecEnvia">Envia</button><button class="btn" value="fet">Tanca</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgRub" aria-labelledby="rbH" style="width:min(720px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t" id="rbTit"></div><h2 id="rbH">📋 Rúbrica i criteris de correcció</h2></div></div>
+      <label class="tx">Criteris <span>Per a cada apartat: què ha de donar, què puntua i què es descompta. Es desa sol.</span><textarea id="rbTxt" style="min-height:200px;font-weight:400" placeholder="1a (1,25): reacció ajustada amb estats 0,5 · ΔH°c 0,5 · unitats 0,25&#10;Unitats que falten: −0,1 per resultat&#10;…"></textarea></label>
+      <div class="fxbox"><div class="fxcap"><b>Fitxers de la rúbrica</b> <span>PDF, foto o document de la pauta. Es desen al teu Google Drive.</span></div>
+        <ul class="fxl" id="rbFx"></ul>
+        <div class="bar" style="margin:0"><button type="button" class="btn sm" id="rbPuja">📎 Adjunta la rúbrica</button></div>
+        <input type="file" id="fRb" accept="image/*,application/pdf,.doc,.docx,.odt,.txt" multiple hidden></div>
+      <p class="msg" id="rbMsg" style="margin:0"></p>
+      <div class="dbtn"><span class="sp"></span><button class="btn pri" value="fet">Fet</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgIA" aria-labelledby="iaH" style="width:min(820px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t" id="iaTit"></div><h2 id="iaH">✦ Corregeix amb Claude</h2></div></div>
+      <p style="margin:0;font-size:13.5px"><b>1.</b> Copia la petició i enganxa-la en un xat de Claude amb el connector de <b>Google Drive</b> activat. Porta l'estructura, la rúbrica i els enllaços als exàmens, <b>només amb el codi de cada alumne</b>. <span id="iaN" style="color:var(--soft)"></span></p>
+      <textarea id="iaPet" readonly style="min-height:170px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace"></textarea>
+      <div class="bar" style="margin:0"><button type="button" class="btn pri" id="iaCopia">Copia la petició</button></div>
+      <p style="margin:6px 0 0;font-size:13.5px"><b>2.</b> Quan Claude acabi, revisa la correcció i enganxa aquí la taula final (la que comença per «Alumne;…»). Les notes i els comentaris es posen a cada alumne pel seu codi.</p>
+      <textarea id="iaTaula" style="min-height:110px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace" placeholder="Alumne;1a;1b;…;Comentari&#10;K7P2Q;1,25;0,75;…;Punt fort: … Per millorar: …"></textarea>
+      <p class="msg" id="iaMsg" style="margin:0"></p>
+      <div class="dbtn"><button type="button" class="btn" id="iaImporta">Importa la taula</button><span class="sp"></span><button class="btn pri" value="fet">Tanca</button></div>
     </form>
   </dialog>
   <div id="informe"></div>
@@ -809,6 +846,7 @@ function obreAl(i){
   $('dlgNp').checked=c.np;$('dlgObs').value=c.r.obs||'';$('dlgCom').value=c.r.com||'';
   $('dlgAnt').disabled=i===0;$('dlgSeg').disabled=i===g.alumnes.length-1;
   const d=$('dlgAl');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
+  $('dlgFxMsg').textContent='';pintaFxAl();
   $('dlgObs').focus();
 }
 const dlgReg=()=>reg(A().id,G().alumnes[dlgI].id,true);
@@ -819,6 +857,94 @@ $('dlgSug').onclick=()=>{const s=suggerir(A(),G(),G().alumnes[dlgI]);if(!s){avis
 $('dlgAnt').onclick=()=>{if(dlgI>0)obreAl(dlgI-1)};
 $('dlgSeg').onclick=()=>{const g=G();if(g&&dlgI<g.alumnes.length-1)obreAl(dlgI+1)};
 $('dlgAl').addEventListener('close',()=>{if(D.ui.tab==='notes'&&$('tNotes')){rows.forEach((_,k)=>pinta(k));peuNotes()}else if(D.ui.tab==='resultats')construeixResultats()});
+
+/* ====================== 📎 fitxers al Google Drive: exàmens escanejats i rúbriques ====================== */
+const ALF='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function codiDe(al){if(!al.codi){const tots=new Set(D.grups.flatMap(g=>g.alumnes.map(a=>a.codi)).filter(Boolean));let c;do{c=Array.from({length:5},()=>ALF[Math.floor(Math.random()*ALF.length)]).join('')}while(tots.has(c));al.codi=c;save()}return al.codi}
+const netNom=s=>String(s||'').replace(/[\\/:*?"<>|#%]/g,'').replace(/\s+/g,' ').trim().slice(0,80);
+const b64De=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>{const u=String(r.result);ok(u.slice(u.indexOf(',')+1))};r.onerror=()=>ko(r.error);r.readAsDataURL(f)});
+async function preparaFitxer(f){
+  if(/^image\//.test(f.type)){try{const bmp=await createImageBitmap(f,{imageOrientation:'from-image'});const k=Math.min(1,2200/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.85);return {b64:u.slice(u.indexOf(',')+1),mime:'image/jpeg',ext:'jpg'}}catch(e){}}
+  if(f.size>20*1024*1024)throw new Error('massa gran');
+  return {b64:await b64De(f),mime:f.type||'application/octet-stream',ext:(f.name.includes('.')?f.name.split('.').pop():'bin').toLowerCase()};
+}
+async function pujaFitxers(files,carpeta,prefix,llista,onPas){
+  if(!connectat())throw new Error('sheets');
+  let n=llista.length;
+  for(const f of files){n++;onPas&&onPas(`Pujant ${f.name}…`);const {b64,mime,ext}=await preparaFitxer(f);
+    const j=await crida({accio:'puja',carpeta,nom:`${prefix} · ${String(n).padStart(2,'0')}.${ext}`,mime,b64});
+    if(!j.ok)throw new Error(j.error==='accio'?'actualitza':j.error||'error');
+    llista.push({id:j.id,nom:j.nom,url:j.url,mime,carpeta:j.carpeta||''});save()}
+}
+const errFitxer=e=>e.message==='sheets'?'Per adjuntar fitxers cal connectar el Google Sheets a ⚙ Dades: es desen al teu Drive.':e.message==='actualitza'?'L\'Apps Script del Sheets encara no sap desar fitxers: afegeix-hi les funcions noves (mira les instruccions).':e.message==='massa gran'?'El fitxer fa més de 20 MB.':errTxt(e)||e.message;
+function pintaFitxers(ul,llista,onCanvi){
+  ul.innerHTML=llista.length?llista.map((f,k)=>`<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${/^image/.test(f.mime)?'🖼':'📄'} ${esc(f.nom)}</a> <button type="button" class="btn sm" data-fdel="${k}" aria-label="Treu ${esc(f.nom)}">✕</button></li>`).join(''):'<li class="buitf">Encara no n\'hi ha cap.</li>';
+  ul.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=async()=>{const f=llista.splice(+b.dataset.fdel,1)[0];save();pintaFitxers(ul,llista,onCanvi);onCanvi&&onCanvi(`«${f.nom}» tret. El fitxer va a la paperera del Drive.`);try{await crida({accio:'esborraFitxer',id:f.id})}catch(e){}});
+}
+// --- examen de l'alumne (finestra de l'alumne)
+function pintaFxAl(){const g=G(),a=A();if(!g||!a||dlgI<0)return;const al=g.alumnes[dlgI],r=reg(a.id,al.id);$('dlgCodi').textContent=codiDe(al);pintaFitxers($('dlgFx'),(r&&r.fitxers)||[],t=>$('dlgFxMsg').textContent=t)}
+$('dlgPuja').onclick=()=>{if(!connectat()){$('dlgFxMsg').textContent=errFitxer(new Error('sheets'));return}$('fFx').value='';$('fFx').click()};
+$('fFx').onchange=async()=>{const fs=[...$('fFx').files];if(!fs.length)return;const g=G(),a=A(),al=g.alumnes[dlgI],r=dlgReg();r.fitxers=r.fitxers||[];const m=$('dlgFxMsg');
+  $('dlgPuja').disabled=true;try{await pujaFitxers(fs,[netNom(g.nom),netNom(a.titol)],`${codiDe(al)} · ${netNom(a.titol)}`,r.fitxers,t=>m.textContent=t);m.textContent=`${fs.length} fitxer${fs.length>1?'s':''} desat${fs.length>1?'s':''} al Drive.`}
+  catch(e){m.textContent='⚠ '+errFitxer(e)}finally{$('dlgPuja').disabled=false;pintaFxAl()}};
+// --- rúbrica de l'activitat
+function obreRubrica(){const a=A();if(!a){avisa('Tria una activitat.');return}a.rubricaFitxers=a.rubricaFitxers||[];
+  $('rbTit').textContent=a.titol;$('rbTxt').value=a.rubrica||'';$('rbMsg').textContent='';pintaFitxers($('rbFx'),a.rubricaFitxers,t=>$('rbMsg').textContent=t);
+  const d=$('dlgRub');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}}
+$('rbTxt').addEventListener('input',e=>{const a=A();if(a){a.rubrica=e.target.value;save()}});
+$('rbPuja').onclick=()=>{if(!connectat()){$('rbMsg').textContent=errFitxer(new Error('sheets'));return}$('fRb').value='';$('fRb').click()};
+$('fRb').onchange=async()=>{const fs=[...$('fRb').files];if(!fs.length)return;const a=A();a.rubricaFitxers=a.rubricaFitxers||[];$('rbPuja').disabled=true;
+  try{await pujaFitxers(fs,['Rúbriques',netNom(a.titol)],`Rúbrica · ${netNom(a.titol)}`,a.rubricaFitxers,t=>$('rbMsg').textContent=t);$('rbMsg').textContent='Rúbrica desada al Drive.'}
+  catch(e){$('rbMsg').textContent='⚠ '+errFitxer(e)}finally{$('rbPuja').disabled=false;pintaFitxers($('rbFx'),a.rubricaFitxers,t=>$('rbMsg').textContent=t)}};
+$('bRubrica').onclick=obreRubrica;
+// --- correcció amb Claude: petició (amb codis, sense noms) i importació de la taula
+function capsAps(a){const aps=[];a.blocs.forEach(b=>b.aps.forEach(p=>aps.push({p,b})));const n={};aps.forEach(x=>n[norm(x.p.l)]=(n[norm(x.p.l)]||0)+1);return aps.map(x=>({...x,h:n[norm(x.p.l)]>1?`${x.b.titol} ${x.p.l}`.replace(/;/g,','):String(x.p.l).replace(/;/g,',')}))}
+function peticioClaude(g,a){
+  const H=capsAps(a),amb=g.alumnes.map(al=>({al,f:((reg(a.id,al.id)||{}).fitxers)||[]})).filter(x=>x.f.length);
+  const L=[];
+  L.push(`Corregeix l'activitat «${a.titol}» (${g.assignatura||''} · ${g.nivell||''} · ${g.nom}). Els exàmens escanejats són al meu Google Drive: obre cada fitxer amb el connector de Google Drive. Els alumnes només surten amb un codi; no facis servir ni dedueixis noms.`);
+  L.push('','ESTRUCTURA I PUNTUACIÓ MÀXIMA');
+  a.blocs.forEach(b=>L.push(`- ${b.titol}: `+b.aps.map(p=>`${p.l} (màx. ${fmt(p.max)})`).join(', ')+(b.consell?` · Consell: ${b.consell}`:'')));
+  L.push(`Total: ${fmt(apsDe(a).reduce((s,p)=>s+(+p.max||0),0))} punts.`);
+  L.push('','RÚBRICA I CRITERIS DE CORRECCIÓ');
+  L.push((a.rubrica||'').trim()||'(no n\'hi ha de text: fes servir els fitxers de la rúbrica)');
+  (a.rubricaFitxers||[]).forEach(f=>L.push(`- Fitxer de la rúbrica: ${f.nom} — ${f.url}`));
+  L.push('','EXÀMENS (codi → fitxers, en ordre de pàgina)');
+  amb.forEach(x=>L.push(`- ${codiDe(x.al)}: `+x.f.map(f=>f.url).join('  ')));
+  if(!amb.length)L.push('(encara no hi ha cap examen adjuntat)');
+  L.push('','QUÈ HAS DE FER',
+   '1. Per a cada codi, llegeix totes les pàgines i puntua cada apartat amb la rúbrica, en blocs de 0,25 (0,125 només si cal).',
+   '2. Per a cada apartat escriu: el que havia de donar, el que ha fet bé (✔ i punts) i el que ha fallat (✘, punts que treus i per què). Fes servir sempre el mateix criteri per a tots.',
+   '3. Si alguna pàgina no es llegeix bé, digues-ho i no t\'inventis la resposta.',
+   '4. Al final, dona NOMÉS una taula en text amb punt i coma com a separador i coma decimal, amb aquesta capçalera exacta:',
+   ['Alumne',...H.map(x=>x.h),'Comentari'].join(';'),
+   '«Alumne» és el codi. «Comentari» és per a l\'alumne: un punt fort i què ha de millorar, en català i en una o dues frases.');
+  return L.join('\n');
+}
+function obreIA(){const g=G(),a=A();if(!g||!a){avisa('Tria un grup i una activitat.');return}
+  const n=g.alumnes.filter(al=>(((reg(a.id,al.id)||{}).fitxers)||[]).length).length;
+  $('iaTit').textContent=a.titol;$('iaN').textContent=`${n} de ${g.alumnes.length} alumnes tenen l'examen adjuntat.${a.rubrica||(a.rubricaFitxers||[]).length?'':' Aquesta activitat encara no té rúbrica (📋 Rúbrica).'}`;
+  $('iaPet').value=peticioClaude(g,a);$('iaTaula').value='';$('iaMsg').textContent='';
+  const d=$('dlgIA');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}}
+$('bIA').onclick=obreIA;
+$('iaCopia').onclick=async()=>{const t=$('iaPet').value;try{await navigator.clipboard.writeText(t)}catch(e){$('iaPet').select();document.execCommand('copy')}$('iaMsg').textContent='Petició copiada. Enganxa-la en un xat de Claude amb el connector de Google Drive activat.';$('iaMsg').style.color='var(--okt)'};
+function importaTaulaClaude(g,a,txt){
+  const lin=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.includes(';')||l.includes('\t'));
+  const sep=lin.length&&lin[0].includes('\t')&&!lin[0].includes(';')?'\t':';';
+  const files=lin.map(l=>l.replace(/^\||\|$/g,'').split(sep).map(c=>c.trim()));
+  const hi=files.findIndex(r=>norm(r[0])==='alumne');if(hi<0)throw 'No trobo la capçalera (ha de començar per «Alumne»).';
+  const cap=files[hi].map(norm),H=capsAps(a),col=H.map(x=>cap.indexOf(norm(x.h))),cC=cap.findIndex(c=>c.startsWith('comentari'));
+  if(col.every(c=>c<0))throw 'Cap columna coincideix amb els apartats de l\'activitat.';
+  let n=0,subs=0;const noTrobats=[],fora=[];
+  files.slice(hi+1).forEach(r=>{const k=String(r[0]||'').replace(/[*`]/g,'').trim();if(!k)return;
+    const al=g.alumnes.find(x=>(x.codi||'').toUpperCase()===k.toUpperCase())||g.alumnes.find(x=>norm(x.nom)===norm(k));if(!al){noTrobats.push(k);return}
+    const rg=reg(a.id,al.id,true);if(Object.keys(rg.p).length)subs++;
+    H.forEach((x,j)=>{const c=col[j];if(c<0||r[c]==null||r[c]==='')return;const y=parseFloat(String(r[c]).replace(',','.'));if(isNaN(y))return;if(y<0||y>x.p.max+1e-9){fora.push(`${k} ${x.h}`);return}rg.p[x.p.id]=y});
+    if(cC>=0&&r[cC])rg.com=r.slice(cC).join(sep===';'?'; ':' ').trim();n++});
+  save();refresca();
+  return `Importats ${n} alumnes${subs?` (${subs} ja tenien notes: s'han substituït els apartats de la taula)`:''}.`+(noTrobats.length?` Codis no trobats: ${noTrobats.join(', ')}.`:'')+(fora.length?` Fora de rang (no importats): ${fora.join(', ')}.`:'');
+}
+$('iaImporta').onclick=()=>{const g=G(),a=A();const m=$('iaMsg');try{const t=importaTaulaClaude(g,a,$('iaTaula').value);m.textContent=t+' Revisa les notes a la taula abans de tancar.';m.style.color='var(--okt)'}catch(e){m.textContent='⚠ '+(typeof e==='string'?e:'No s\'ha pogut llegir la taula.');m.style.color='var(--kot)'}};
 
 /* ====================== impressió ====================== */
 function imprimeix(mode,html){
