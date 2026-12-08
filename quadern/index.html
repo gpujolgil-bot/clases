@@ -1471,6 +1471,16 @@ async function carregaRemota(){
   catch(e){estatSync('⚠ '+errTxt(e),'ko')}
 }
 $('bSyCarrega').onclick=carregaRemota;
+// si s'ha desat des d'un altre lloc (un altre ordinador o el connector de Claude) i aquí no hi ha canvis pendents, carrega la versió nova
+let syMira=0;
+async function miraRemota(){
+  if(!connectat()||syBusy||document.hidden||Date.now()-syMira<8000)return;syMira=Date.now();
+  if(hashD()!==SY.hash)return;
+  try{const j=await crida({accio:'meta'});if(j.ok&&j.desat&&j.desat!==SY.desat&&hashD()===SY.hash){const d=await crida({accio:'carrega'});if(d.ok&&d.D){aplicaRemota(d);avisa('S\'han carregat els canvis desats des d\'un altre lloc (p. ex. el connector de Claude).')}}}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)miraRemota()});
+window.addEventListener('focus',miraRemota);
+setInterval(miraRemota,60000);
 $('bSyForca').onclick=()=>sincronitza({forca:true});
 $('bSyCon').onclick=async()=>{
   const url=$('syUrl').value.trim(),tok=$('syClau').value.trim();
