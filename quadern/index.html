@@ -487,6 +487,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
         <ul class="fxl" id="dlgFx"></ul>
         <div class="bar" style="margin:0"><button type="button" class="btn sm" id="dlgPuja">📎 Adjunta fotos o PDF</button><span class="msg" id="dlgFxMsg"></span></div>
         <input type="file" id="fFx" accept="image/*,application/pdf" multiple hidden></div>
+      <p class="msg" id="dlgHist" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap" hidden></p>
       <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
     </form>
   </dialog>
@@ -846,10 +847,16 @@ function obreAl(i){
   $('dlgNp').checked=c.np;$('dlgObs').value=c.r.obs||'';$('dlgCom').value=c.r.com||'';
   $('dlgAnt').disabled=i===0;$('dlgSeg').disabled=i===g.alumnes.length-1;
   const d=$('dlgAl');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
-  $('dlgFxMsg').textContent='';pintaFxAl();
+  $('dlgFxMsg').textContent='';pintaFxAl();pintaHist();
   $('dlgObs').focus();
 }
 const dlgReg=()=>reg(A().id,G().alumnes[dlgI].id,true);
+function pintaHist(){const g=G(),a=A();const r=reg(a.id,g.alumnes[dlgI].id),h=$('dlgHist');const H=(r&&r.historial)||[];
+  if(!H.length){h.hidden=true;h.innerHTML='';return}const u=H[H.length-1];
+  h.hidden=false;h.innerHTML=`<span style="color:var(--soft)">Canviat per ${esc(u.per||'un altre lloc')} el ${esc(new Date(u.data).toLocaleString('ca-ES',{dateStyle:'short',timeStyle:'short'}))}.</span><button type="button" class="btn sm" id="dlgDesfes">↶ Recupera la versió anterior</button>`;
+  $('dlgDesfes').onclick=()=>{const rr=dlgReg(),v=rr.historial.pop();rr.p=v.p||{};rr.com=v.com||'';rr.np=!!v.np;save();obreAl(dlgI);avisa('Recuperada la versió anterior de les notes d\'aquest alumne.')};
+}
+
 $('dlgObs').addEventListener('input',e=>{dlgReg().obs=e.target.value;save()});
 $('dlgCom').addEventListener('input',e=>{dlgReg().com=e.target.value;save()});
 $('dlgNp').addEventListener('change',e=>{dlgReg().np=e.target.checked;save();obreAl(dlgI)});
