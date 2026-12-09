@@ -226,6 +226,7 @@ table.lt .ltp{display:flex;gap:4px;flex-wrap:wrap}table.lt .ltp img{height:64px;
 .crit .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin:2px 2px;background:var(--bg)}
 .crit details{display:inline-block;margin-left:8px}.crit summary{cursor:pointer;color:var(--focus);font-weight:700}
 .crit details[open]{display:block;margin:6px 0 0}
+.crit table.tc{border-collapse:collapse;width:100%;font-size:13px}.crit table.tc th{text-align:left;color:var(--soft);font-size:12px;padding:2px 6px}.crit table.tc td{padding:3px 6px;border-top:1px solid var(--line)}
 /* curs */
 .trims{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .trims button{border:0;border-right:1px solid var(--line);background:var(--card);padding:7px 12px;font-weight:700;cursor:pointer;color:var(--soft)}
@@ -849,6 +850,14 @@ function evoSVG(g,al,aAct){
 function desglossTrim(g,al,t){
   const L=actsTrim(g,t),C=critDe(g),fila=a=>{const c=calc(a,al.id),ok=c.any&&!c.np;return {a,n:ok?n10ex(a,c):null,np:c.np}};
   const ord=(x,y)=>(x.a.data||'').localeCompare(y.a.data||'');
+  const CI=critIndDe(g,al);
+  if(CI){const G=[];let sw=0;
+    CI.c.forEach(cat=>{if(!(cat.pes>0))return;
+      if(cat.man){const m=notaManInd(CI,t,cat.id);if(m!=null)sw+=cat.pes;G.push({nom:cat.nom,pes:cat.pes,m,files:[],man:true});return}
+      const f=L.filter(a=>catDe(g,a)===cat.id).map(fila).sort(ord),ns=f.filter(x=>x.n!=null).map(x=>x.n),m=ns.length?ns.reduce((p,q)=>p+q,0)/ns.length:null;if(m!=null)sw+=cat.pes;G.push({nom:cat.nom,pes:cat.pes,m,files:f})});
+    G.forEach(x=>x.ap=x.m!=null&&sw?x.m*x.pes/sw:null);
+    const nt=notaTrim(g,al,t);
+    return {crit:true,ind:true,motiu:CI.motiu||'',G,sense:[],total:nt.n,falten:nt.falten.length>0}}
   if(C){const G=[];let sw=0;
     C.forEach(cat=>{const f=L.filter(a=>catDe(g,a)===cat.id).map(fila).sort(ord),ns=f.filter(x=>x.n!=null).map(x=>x.n),m=ns.length?ns.reduce((p,q)=>p+q,0)/ns.length:null;if(m!=null)sw+=cat.pes;G.push({nom:cat.nom,pes:cat.pes,m,files:f})});
     G.forEach(x=>x.ap=x.m!=null&&sw?x.m*x.pes/sw:null);
@@ -866,7 +875,8 @@ function filesDesgloss(d){let h='';
     h+=d.crit?`<tr class="gr"><td colspan="2"><b>${esc(gr.nom)}</b></td><td class="n"><b>${gr.m!=null?fmt(gr.m):'—'}</b></td><td class="n">${fmt(gr.pes)} %</td><td class="n"><b>${gr.ap!=null?fmt(gr.ap):'—'}</b></td></tr>`
              :`<tr class="gr"><td colspan="5"><b>${esc(gr.nom)}</b></td></tr>`;
     gr.files.forEach(x=>h+=`<tr><td>${esc(dataCat(x.a.data))}</td><td>${esc(x.a.titol)}</td><td class="n">${x.n!=null?fmt(x.n):x.np?'NP':'—'}</td><td class="n">${d.crit?'':d.amb?fmt(x.w)+' %':'='}</td><td class="n">${d.crit?'':x.ap!=null?fmt(x.ap):'—'}</td></tr>`);
-    if(d.crit&&!gr.files.length)h+=`<tr><td></td><td colspan="4" style="color:#9A99A3">encara cap activitat</td></tr>`;
+    if(gr.man)h+=`<tr><td></td><td colspan="4" style="color:#62616B">${gr.m!=null?'nota posada pel professor (criteris individualitzats)':'encara sense nota'}</td></tr>`;
+    else if(d.crit&&!gr.files.length)h+=`<tr><td></td><td colspan="4" style="color:#9A99A3">encara cap activitat</td></tr>`;
   });
   return h}
 const capDesgloss=`<thead><tr><th>Data</th><th>Activitat</th><th style="text-align:right">Nota</th><th style="text-align:right">Pes</th><th style="text-align:right">Aporta</th></tr></thead>`;
@@ -874,7 +884,7 @@ function desglossHTML(g,al,t){
   const d=desglossTrim(g,al,t),nf=d.G.reduce((z,x)=>z+x.files.length,0);if(nf<2||d.total==null)return '';
   return `<div class="blk"><h3>Com es calcula la nota del ${TRN[t]} trimestre</h3><table class="tc">${capDesgloss}<tbody>${filesDesgloss(d)}
   <tr class="tt"><td colspan="4">Nota del ${TRN[t]} trimestre${d.falten?' (provisional)':''}</td><td class="n">${fmt(d.total)}</td></tr></tbody></table>
-  <div class="prog">${d.crit?'Aporta = mitjana de cada apartat × el seu pes (criteris del departament).':'Aporta = nota × pes.'} ${d.falten?'Provisional: falta alguna nota que compta.':''}</div></div>`;
+  <div class="prog">${d.ind?`Aporta = nota de cada apartat × el seu pes (criteris individualitzats${d.motiu?': '+esc(d.motiu):''}).`:d.crit?'Aporta = mitjana de cada apartat × el seu pes (criteris del departament).':'Aporta = nota × pes.'} ${d.falten?'Provisional: falta alguna nota que compta.':''}</div></div>`;
 }
 function fitxaHTML(g,a,al){
   const c=calc(a,al.id),cv=canvi(a,g,al),pa=anterior(a,g),aps=apsDe(a),q=c.any&&!c.np?assol(c.n10):'';
@@ -1132,9 +1142,20 @@ const CRITERIS={
   CC4:{nom:'ESO · Cultura científica 4t',c:[['cont','Avaluació contínua',60],['fin','Avaluació final',20],['tr','Competències transversals',20]]}
 };
 const critDe=g=>g&&Array.isArray(g.crit)&&g.crit.length?g.crit:null;
+/* criteris individualitzats d'un alumne (p. ex. PI): pesos propis dels apartats del grup + apartats amb nota posada a mà per trimestre */
+const critIndDe=(g,al)=>critDe(g)&&al&&al.critInd&&Array.isArray(al.critInd.c)&&al.critInd.c.length?al.critInd:null;
+const notaManInd=(ci,t,id)=>{const v=((ci.man||{})[t]||{})[id];return typeof v==='number'?v:null};
 const catDe=(g,a)=>(a.cat||{})[g.id]||'';
 const n10ex=(a,c)=>c.max?apsDe(a).reduce((z,p)=>z+(typeof c.r.p[p.id]==='number'?c.r.p[p.id]:0),0)/c.max*10:0;
 function notaTrim(g,al,t){
+  const CI=critIndDe(g,al);
+  if(CI){const L=actsTrim(g,t);let s=0,sw=0;const falten=[];
+    CI.c.forEach(cat=>{if(!(cat.pes>0))return;
+      if(cat.man){const v=notaManInd(CI,t,cat.id);if(v!=null){s+=cat.pes*v;sw+=cat.pes}else if(L.length)falten.push(`(nota de «${cat.nom}»)`);return}
+      const La=L.filter(a=>catDe(g,a)===cat.id);if(!La.length){if(L.length)falten.push(`(encara cap activitat de «${cat.nom}»)`);return}
+      const ns=[];La.forEach(a=>{const c=calc(a,al.id);if(c.any&&!c.np)ns.push(n10ex(a,c));else falten.push(a.titol)});
+      if(ns.length){s+=cat.pes*ns.reduce((x,y)=>x+y,0)/ns.length;sw+=cat.pes}});
+    return {n:sw?r2e(s/sw):null,falten,ambPes:true,crit:true,ind:true}}
   const C=critDe(g);
   if(C){const L=actsTrim(g,t);let s=0,sw=0;const falten=[];
     C.forEach(cat=>{const La=L.filter(a=>catDe(g,a)===cat.id);if(!La.length){if(L.length)falten.push(`(encara cap activitat de «${cat.nom}»)`);return}
@@ -1177,7 +1198,8 @@ function taulaCursHTML(g,T,imp){
   h+=`</tr></thead><tbody>`;
   const acum={};const ad=(k,v)=>{if(v==null)return;(acum[k]=acum[k]||[]).push(v)};
   g.alumnes.forEach((al,i)=>{
-    h+=`<tr><td class="nom">${imp?`<span class="num">${i+1}</span>${esc(al.nom)}`:`<button class="nb" data-fc="${i}" title="Obre la fitxa del curs"><span class="num">${i+1}</span>${esc(al.nom)}</button>`}</td>`;
+    const ciM=critIndDe(g,al)?` <span title="Criteris individualitzats${al.critInd.motiu?': '+esc(al.critInd.motiu):''}" style="font-size:11px;font-weight:800;color:var(--focus)">PI</span>`:'';
+    h+=`<tr><td class="nom">${imp?`<span class="num">${i+1}</span>${esc(al.nom)}${ciM}`:`<button class="nb" data-fc="${i}" title="Obre la fitxa del curs"><span class="num">${i+1}</span>${esc(al.nom)}${ciM}</button>`}</td>`;
     cols.forEach(({t,L})=>{
       L.forEach((a,k)=>{const c=calc(a,al.id);const v=c.np?'NP':c.any?fmt(c.n10):'';if(c.any&&!c.np)ad(a.id,c.n10);
         h+=`<td class="${k===0?'tg ':''}${c.np?'np':c.any?assol(c.n10):''}">${v}</td>`});
@@ -1259,6 +1281,7 @@ function fitxaCursHTML(g,al){
   <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom,D.cfg.curs].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">Fitxa del curs · generada el ${new Date().toLocaleDateString('ca-ES')}</div></div>
   <div class="nota"><div class="t">Nota del curs</div><div class="v">${nc!=null?fmt(nc):'—'}</div>${q?`<span class="a ${q}">${q}</span>`:''}<div class="prog">mitjana dels trimestres fets</div></div></div>
   <div class="trow">${trow}</div>
+  ${critIndDe(g,al)?`<div class="prog" style="margin:8px 0 0"><b>Avaluació amb criteris individualitzats</b>${al.critInd.motiu?' ('+esc(al.critInd.motiu)+')':''}: ${al.critInd.c.filter(c=>c.pes>0).map(c=>`${esc(c.nom)} ${fmt(c.pes)} %`).join(' · ')}.</div>`:''}
   <h3>Activitats i notes</h3><table class="tc">${capDesgloss}<tbody>${acts}</tbody></table>
   ${NT.some(x=>x.n!=null&&x.falten.length)?'<div class="prog">* Nota provisional: falta alguna activitat que compta.</div>':''}
   ${C.length?`<div class="blk"><h3>Competències específiques</h3><table class="tc ce"><thead><tr><th>Competència</th><th style="text-align:center">1r T</th><th style="text-align:center">2n T</th><th style="text-align:center">3r T</th><th style="text-align:center">Curs</th></tr></thead><tbody>${ceRows}</tbody></table><div class="prog">NA no assolit · AS assoliment satisfactori · AN assoliment notable · AE assoliment excel·lent · — encara no avaluada</div></div>`:''}
@@ -1268,9 +1291,43 @@ function fitxaCursHTML(g,al){
   </article>`;
 }
 let fcI=0;
+function editorCritIndHTML(g,al){
+  const C=critDe(g);
+  if(!C)return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Primer posa criteris de qualificació al grup (pestanya «4 · Curs»).</span></div>`;
+  const CI=critIndDe(g,al);
+  if(!CI)return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Aquest alumne fa servir els criteris del grup.</span>
+    <div class="fila" style="margin:8px 0 0"><button type="button" class="btn sm" id="ciActiva">Posa-li criteris individualitzats (PI, adaptació…)</button></div></div>`;
+  const T=[1,2,3].includes(+D.ui.trim)?+D.ui.trim:1;
+  return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b>
+    <div class="fila" style="margin:8px 0 0;align-items:flex-end"><label>Motiu<input id="ciMotiu" style="width:260px" value="${esc(CI.motiu||'')}" placeholder="p. ex. Pla de suport individualitzat (PI)"></label>
+    <label>Notes a mà del<select id="ciTrim">${[1,2,3].map(t=>`<option value="${t}" ${t===T?'selected':''}>${TRN[t]} trimestre</option>`).join('')}</select></label></div>
+    <table class="tc" style="margin-top:8px"><thead><tr><th>Apartat</th><th style="text-align:right">Pes (%)</th><th>D'on surt la nota</th><th></th></tr></thead><tbody>
+    ${CI.c.map((c,k)=>`<tr><td>${c.man?`<input data-cinom="${k}" value="${esc(c.nom)}" style="width:220px">`:esc(c.nom)}</td>
+      <td class="n"><input type="number" min="0" step="1" style="width:70px" data-cipes="${k}" value="${c.pes}"></td>
+      <td>${c.man?`nota del trimestre <input data-ciman="${k}" inputmode="decimal" style="width:70px" value="${notaManInd(CI,T,c.id)!=null?fmt(notaManInd(CI,T,c.id)):''}" placeholder="0-10">`:'activitats del grup d\'aquest apartat'}</td>
+      <td>${c.man?`<button type="button" class="btn sm" data-cidel="${k}" title="Treu l'apartat">✕</button>`:''}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="fila" style="margin:8px 0 0"><button type="button" class="btn sm" id="ciAfegeix">＋ Apartat amb nota a mà</button><button type="button" class="btn sm" id="ciTreu">Torna als criteris del grup</button></div>
+    <p style="margin:6px 0 0;font-size:12.5px;color:var(--soft)">Només afecta aquest alumne. Els apartats del grup fan la mitjana de les seves activitats; els apartats «a mà» fan servir la nota que hi escrius per a cada trimestre. Un apartat amb pes 0 no compta.</p></div>`;
+}
+function lligaCritInd(g,al){
+  const re=()=>{save();obreFitxaCurs(fcI);if(typeof construeixCurs==='function')construeixCurs()};
+  const ac=$('ciActiva');if(ac)ac.onclick=()=>{al.critInd={motiu:'Pla de suport individualitzat (PI)',c:critDe(g).map(c=>({id:c.id,nom:c.nom,pes:c.pes})),man:{}};re()};
+  const CI=critIndDe(g,al);if(!CI)return;
+  const T=()=>+$('ciTrim').value;
+  $('ciTrim').onchange=()=>{D.ui.trim=T();re()};
+  $('ciMotiu').onchange=()=>{CI.motiu=$('ciMotiu').value.trim();re()};
+  document.querySelectorAll('[data-cipes]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(!isNaN(v)&&v>=0){CI.c[+i.dataset.cipes].pes=v;re()}});
+  document.querySelectorAll('[data-cinom]').forEach(i=>i.onchange=()=>{const v=i.value.trim();if(v){CI.c[+i.dataset.cinom].nom=v;re()}});
+  document.querySelectorAll('[data-ciman]').forEach(i=>i.onchange=()=>{const c=CI.c[+i.dataset.ciman],t=T(),v=parseFloat(i.value.replace(',','.'));CI.man=CI.man||{};CI.man[t]=CI.man[t]||{};
+    if(i.value.trim()===''||isNaN(v))delete CI.man[t][c.id];else CI.man[t][c.id]=Math.max(0,Math.min(10,v));re()});
+  document.querySelectorAll('[data-cidel]').forEach(b=>b.onclick=()=>{const k=+b.dataset.cidel,id=CI.c[k].id;CI.c.splice(k,1);Object.values(CI.man||{}).forEach(o=>delete o[id]);re()});
+  $('ciAfegeix').onclick=()=>{CI.c.push({id:'m'+Date.now().toString(36),nom:'Treball adaptat (PI)',pes:0,man:true});re()};
+  $('ciTreu').onclick=()=>{delete al.critInd;re();avisa('Torna a fer servir els criteris del grup.')};
+}
 function obreFitxaCurs(i){
   const g=G();if(!g||!g.alumnes[i])return;fcI=i;
-  $('fcBody').innerHTML=fitxaCursHTML(g,g.alumnes[i]);
+  $('fcBody').innerHTML=fitxaCursHTML(g,g.alumnes[i])+editorCritIndHTML(g,g.alumnes[i]);lligaCritInd(g,g.alumnes[i]);
   $('fcAnt').disabled=i===0;$('fcSeg').disabled=i===g.alumnes.length-1;
   const d=$('dlgCurs');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
   $('fcBody').scrollTop=0;
