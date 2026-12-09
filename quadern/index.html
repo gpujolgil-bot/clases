@@ -506,7 +506,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
         <div class="bar" style="margin:0"><button type="button" class="btn sm" id="dlgPuja">📎 Adjunta fotos o PDF</button><span class="msg" id="dlgFxMsg"></span></div>
         <input type="file" id="fFx" accept="image/*,application/pdf" multiple hidden></div>
       <p class="msg" id="dlgHist" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap" hidden></p>
-      <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
+      <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><button type="button" class="btn sm" id="dlgCrit" title="Fitxa del curs i criteris individualitzats (PI)">⚙ Criteris (PI)</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
     </form>
   </dialog>
   <dialog class="dlgal" id="dlgCurs" aria-label="Fitxa del curs" style="width:min(880px,calc(100vw - 24px))">
@@ -943,6 +943,7 @@ $('dlgCom').addEventListener('input',e=>{dlgReg().com=e.target.value;save()});
 $('dlgNp').addEventListener('change',e=>{dlgReg().np=e.target.checked;save();obreAl(dlgI)});
 $('dlgSug').onclick=()=>{const s=suggerir(A(),G(),G().alumnes[dlgI]);if(!s){avisa('Aquest alumne encara no té notes.');return}$('dlgCom').value=s;dlgReg().com=s;save()};
 $('dlgAnt').onclick=()=>{if(dlgI>0)obreAl(dlgI-1)};
+$('dlgCrit').onclick=()=>{const i=dlgI;$('dlgAl').close();obreFitxaCurs(i,true)};
 $('dlgSeg').onclick=()=>{const g=G();if(g&&dlgI<g.alumnes.length-1)obreAl(dlgI+1)};
 $('dlgAl').addEventListener('close',()=>{if(D.ui.tab==='notes'&&$('tNotes')){rows.forEach((_,k)=>pinta(k));peuNotes()}else if(D.ui.tab==='resultats')construeixResultats()});
 
@@ -1293,12 +1294,12 @@ function fitxaCursHTML(g,al){
 let fcI=0;
 function editorCritIndHTML(g,al){
   const C=critDe(g);
-  if(!C)return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Primer posa criteris de qualificació al grup (pestanya «4 · Curs»).</span></div>`;
+  if(!C)return `<div class="crit noprint" style="margin:0 0 12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Primer posa criteris de qualificació al grup (pestanya «4 · Curs»).</span></div>`;
   const CI=critIndDe(g,al);
-  if(!CI)return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Aquest alumne fa servir els criteris del grup.</span>
+  if(!CI)return `<div class="crit noprint" style="margin:0 0 12px"><b>⚙ Criteris individualitzats</b> <span style="color:var(--soft)">Aquest alumne fa servir els criteris del grup.</span>
     <div class="fila" style="margin:8px 0 0"><button type="button" class="btn sm" id="ciActiva">Posa-li criteris individualitzats (PI, adaptació…)</button></div></div>`;
   const T=[1,2,3].includes(+D.ui.trim)?+D.ui.trim:1;
-  return `<div class="crit noprint" style="margin-top:12px"><b>⚙ Criteris individualitzats</b>
+  return `<div class="crit noprint" style="margin:0 0 12px"><b>⚙ Criteris individualitzats</b>
     <div class="fila" style="margin:8px 0 0;align-items:flex-end"><label>Motiu<input id="ciMotiu" style="width:260px" value="${esc(CI.motiu||'')}" placeholder="p. ex. Pla de suport individualitzat (PI)"></label>
     <label>Notes a mà del<select id="ciTrim">${[1,2,3].map(t=>`<option value="${t}" ${t===T?'selected':''}>${TRN[t]} trimestre</option>`).join('')}</select></label></div>
     <table class="tc" style="margin-top:8px"><thead><tr><th>Apartat</th><th style="text-align:right">Pes (%)</th><th>D'on surt la nota</th><th></th></tr></thead><tbody>
@@ -1311,7 +1312,7 @@ function editorCritIndHTML(g,al){
     <p style="margin:6px 0 0;font-size:12.5px;color:var(--soft)">Només afecta aquest alumne. Els apartats del grup fan la mitjana de les seves activitats; els apartats «a mà» fan servir la nota que hi escrius per a cada trimestre. Un apartat amb pes 0 no compta.</p></div>`;
 }
 function lligaCritInd(g,al){
-  const re=()=>{save();obreFitxaCurs(fcI);if(typeof construeixCurs==='function')construeixCurs()};
+  const re=()=>{save();obreFitxaCurs(fcI,'keep');if(typeof construeixCurs==='function')construeixCurs()};
   const ac=$('ciActiva');if(ac)ac.onclick=()=>{al.critInd={motiu:'Pla de suport individualitzat (PI)',c:critDe(g).map(c=>({id:c.id,nom:c.nom,pes:c.pes})),man:{}};re()};
   const CI=critIndDe(g,al);if(!CI)return;
   const T=()=>+$('ciTrim').value;
@@ -1325,12 +1326,12 @@ function lligaCritInd(g,al){
   $('ciAfegeix').onclick=()=>{CI.c.push({id:'m'+Date.now().toString(36),nom:'Treball adaptat (PI)',pes:0,man:true});re()};
   $('ciTreu').onclick=()=>{delete al.critInd;re();avisa('Torna a fer servir els criteris del grup.')};
 }
-function obreFitxaCurs(i){
+function obreFitxaCurs(i,aCrit){
   const g=G();if(!g||!g.alumnes[i])return;fcI=i;
-  $('fcBody').innerHTML=fitxaCursHTML(g,g.alumnes[i])+editorCritIndHTML(g,g.alumnes[i]);lligaCritInd(g,g.alumnes[i]);
+  $('fcBody').innerHTML=editorCritIndHTML(g,g.alumnes[i])+fitxaCursHTML(g,g.alumnes[i]);lligaCritInd(g,g.alumnes[i]);
   $('fcAnt').disabled=i===0;$('fcSeg').disabled=i===g.alumnes.length-1;
   const d=$('dlgCurs');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
-  $('fcBody').scrollTop=0;
+  if(aCrit!=='keep')$('fcBody').scrollTop=0;
 }
 $('fcAnt').onclick=()=>{if(fcI>0)obreFitxaCurs(fcI-1)};
 $('fcSeg').onclick=()=>{const g=G();if(g&&fcI<g.alumnes.length-1)obreFitxaCurs(fcI+1)};
