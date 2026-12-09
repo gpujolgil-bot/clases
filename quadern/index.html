@@ -1282,7 +1282,7 @@ function fitxaCursHTML(g,al){
   <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom,D.cfg.curs].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">Fitxa del curs · generada el ${new Date().toLocaleDateString('ca-ES')}</div></div>
   <div class="nota"><div class="t">Nota del curs</div><div class="v">${nc!=null?fmt(nc):'—'}</div>${q?`<span class="a ${q}">${q}</span>`:''}<div class="prog">mitjana dels trimestres fets</div></div></div>
   <div class="trow">${trow}</div>
-  ${(al.missatge||'').trim()?`<div class="com" style="margin:10px 0 0"><b>Missatge del professor.</b> ${esc(al.missatge.trim()).replace(/\n/g,'<br>')}</div>`:''}
+  ${(al.missatge||'').trim()||al.frase?`<div class="com" style="margin:10px 0 0">${(al.missatge||'').trim()?`<b>Missatge del professor.</b> ${esc(al.missatge.trim()).replace(/\n/g,'<br>')}`:''}${al.frase?`<div style="margin-top:${(al.missatge||'').trim()?'6px':'0'};font-style:italic">${esc(fraseTxt(al.frase))}</div>`:''}</div>`:''}
   ${critIndDe(g,al)?`<div class="prog" style="margin:8px 0 0"><b>Avaluació amb criteris individualitzats</b>${al.critInd.motiu?' ('+esc(al.critInd.motiu)+')':''}: ${al.critInd.c.filter(c=>c.pes>0).map(c=>`${esc(c.nom)} ${fmt(c.pes)} %`).join(' · ')}.</div>`:''}
   <h3>Activitats i notes</h3><table class="tc">${capDesgloss}<tbody>${acts}</tbody></table>
   ${NT.some(x=>x.n!=null&&x.falten.length)?'<div class="prog">* Nota provisional: falta alguna activitat que compta.</div>':''}
@@ -1365,6 +1365,33 @@ async function pdfFitxa(html){
 }
 const reMail=/[^\s;,<>()"']+@[^\s;,<>()"']+\.[a-z]{2,}/i;
 /* missatge personal de cada alumne (correu i fitxa del curs) */
+const FRASES=[
+ ['No és que tinguem poc temps, sinó que en perdem molt.','Sèneca'],
+ ['Mentre ajornem les coses, la vida passa.','Sèneca'],
+ ['Per a qui no sap a quin port navega, cap vent no és favorable.','Sèneca'],
+ ['Sovint patim més en la imaginació que en la realitat.','Sèneca'],
+ ['No ens pertorben les coses, sinó les opinions que en tenim.','Epictet'],
+ ['Primer digues-te qui vols ser; després fes el que has de fer.','Epictet'],
+ ['El que s\'interposa en el camí es converteix en el camí.','Marc Aureli'],
+ ['Un viatge de mil llegües comença amb un sol pas.','Lao-Tsé'],
+ ['Som allò que fem repetidament. L\'excel·lència, doncs, no és un acte, sinó un hàbit.','Will Durant, resumint Aristòtil'],
+ ['La ment no és un vas per omplir, sinó un foc per encendre.','Plutarc'],
+ ['Si he vist més lluny és perquè m\'he enfilat a les espatlles de gegants.','Isaac Newton'],
+ ['A la vida no hi ha res a témer, només cal comprendre-ho.','Marie Curie'],
+ ['Cal tenir perseverança i, sobretot, confiança en un mateix.','Marie Curie'],
+ ['L\'educació és l\'arma més poderosa que pots fer servir per canviar el món.','Nelson Mandela'],
+ ['Un nen, un professor, un llibre i un llapis poden canviar el món.','Malala Yousafzai'],
+ ['De mica en mica s\'omple la pica.','Refrany català'],
+ ['Poc a poc i bona lletra.','Refrany català'],
+ ['Una mica cada setmana val més que molt l\'últim dia.',''],
+ ['Equivocar-se és part d\'aprendre: el que compta és tornar-hi.',''],
+ ['Els petits passos de cada dia fan els grans resultats.','']
+];
+const fraseTxt=f=>f&&f.t?`«${f.t}»${f.a?' — '+f.a:''}`:'';
+function novaFrase(g,al){const us={};g.alumnes.forEach(x=>{if(x!==al&&x.frase)us[x.frase.t]=(us[x.frase.t]||0)+1});
+  const act=al.frase&&al.frase.t,C=FRASES.filter(f=>f[0]!==act),mn=Math.min(...C.map(f=>us[f[0]]||0)),P=C.filter(f=>(us[f[0]]||0)===mn),f=P[Math.floor(Math.random()*P.length)];
+  al.frase={t:f[0],a:f[1]};return al.frase}
+
 const fmtM=x=>fmt(Math.round(x*100)/100);
 function suggereixMissatge(g,al){
   const L=actsDe(g.id).filter(a=>esExamen(a)).map(a=>({a,c:calc(a,al.id)})).filter(x=>x.c.any&&!x.c.np).map(x=>x.c.n10);
@@ -1390,7 +1417,7 @@ function suggereixMissatge(g,al){
   return P.join(' ');
 }
 function textAmbMissatge(P,al){
-  const nom=nomPila(al.nom),m=(al.missatge||'').trim();let t=P.text;
+  const nom=nomPila(al.nom),fr=fraseTxt(al.frase),m=[(al.missatge||'').trim(),P.text.includes('{frase}')?'':fr].filter(Boolean).join('\n\n');let t=P.text.replace(/\{frase\}/g,fr);
   if(t.includes('{missatge}'))t=t.replace(/\{missatge\}/g,m);
   else if(m){const ps=t.split('\n\n');ps.splice(Math.min(2,ps.length),0,m);t=ps.join('\n\n')}
   return t.replace(/\{nom\}/g,nom).replace(/\n{3,}/g,'\n\n');
@@ -1401,10 +1428,10 @@ function obreEnviament(){
   const g=G();if(!g)return;
   if(!connectat()){avisa('Per enviar correus cal connectar el Google Sheets a ⚙ Dades: els correus surten del teu compte a través del Sheets.');return}
   const P=g.correu=g.correu||plantillaCorreu(g);
-  const files=g.alumnes.map((al,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ck" ${al.email?'checked':'disabled'} aria-label="Envia a ${esc(al.nom)}"></td><td><b>${i+1}.</b> ${esc(al.nom)}<div style="font-size:12px;color:var(--soft)">${al.email?esc(al.email):'<span style="color:var(--kot)">sense correu</span>'} · curs ${(()=>{const n=notaCurs(g,al);return n!=null?fmt(n):'—'})()}${critIndDe(g,al)?' · PI':''}</div></td><td><textarea class="ecM" data-m="${i}" rows="3" style="width:100%;min-width:260px;font:13px/1.35 inherit" placeholder="Missatge personal (opcional)">${esc(al.missatge||'')}</textarea></td><td class="est">${al.fitxaEnviada?'enviada el '+esc(dataCat(al.fitxaEnviada.slice(0,10))):''}</td></tr>`).join('');
+  const files=g.alumnes.map((al,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ck" ${al.email?'checked':'disabled'} aria-label="Envia a ${esc(al.nom)}"></td><td><b>${i+1}.</b> ${esc(al.nom)}<div style="font-size:12px;color:var(--soft)">${al.email?esc(al.email):'<span style="color:var(--kot)">sense correu</span>'} · curs ${(()=>{const n=notaCurs(g,al);return n!=null?fmt(n):'—'})()}${critIndDe(g,al)?' · PI':''}</div></td><td><textarea class="ecM" data-m="${i}" rows="3" style="width:100%;min-width:260px;font:13px/1.35 inherit" placeholder="Missatge personal (opcional)">${esc(al.missatge||'')}</textarea><div style="display:flex;gap:6px;align-items:flex-start;margin-top:4px;font-size:12.5px"><button type="button" class="btn sm" data-fr="${i}" title="Una altra frase">🎲</button><span class="frT" style="font-style:italic;color:var(--soft)">${al.frase?esc(fraseTxt(al.frase)):'sense frase motivadora'}</span>${al.frase?`<button type="button" class="btn sm" data-frx="${i}" title="Treu la frase">✕</button>`:''}</div></td><td class="est">${al.fitxaEnviada?'enviada el '+esc(dataCat(al.fitxaEnviada.slice(0,10))):''}</td></tr>`).join('');
   $('ecBody').innerHTML=`<div class="fila" style="margin:0"><label style="flex:1;min-width:240px">Assumpte<input type="text" id="ecAss" value="${esc(P.assumpte)}"></label></div>
-  <label class="tx">Missatge <span>{nom} es canvia pel nom de cada alumne i {missatge} pel seu missatge personal (si no hi poses {missatge}, va després del primer paràgraf). La fitxa del curs va adjunta en PDF i també porta el missatge.</span><textarea id="ecTxt" style="min-height:150px;font-weight:400">${esc(P.text)}</textarea></label>
-  <div class="bar" style="margin:0"><button type="button" class="btn sm" id="ecSug" title="Omple els missatges buits segons les notes dels exàmens, l'evolució i la feina de classe">✨ Suggereix els missatges buits</button><button type="button" class="btn sm" id="ecTots">Marca'ls tots</button><button type="button" class="btn sm" id="ecCap">Desmarca'ls tots</button><span class="msg" id="ecN"></span></div>
+  <label class="tx">Missatge <span>{nom} es canvia pel nom de cada alumne i {missatge} pel seu missatge personal i la frase motivadora (si no hi poses {missatge}, van després del primer paràgraf; amb {frase} pots posar la frase en un altre lloc). La fitxa del curs va adjunta en PDF i també porta el missatge.</span><textarea id="ecTxt" style="min-height:150px;font-weight:400">${esc(P.text)}</textarea></label>
+  <div class="bar" style="margin:0"><button type="button" class="btn sm" id="ecSug" title="Omple els missatges buits segons les notes dels exàmens, l'evolució i la feina de classe">✨ Suggereix els missatges buits</button><button type="button" class="btn sm" id="ecFr" title="Posa una frase motivadora diferent als alumnes que no en tenen">🎲 Frases per a tothom</button><button type="button" class="btn sm" id="ecTots">Marca'ls tots</button><button type="button" class="btn sm" id="ecCap">Desmarca'ls tots</button><span class="msg" id="ecN"></span></div>
   <div class="rtw" style="max-height:38vh"><table class="rt" id="ecT"><thead><tr><th></th><th>Alumne</th><th>Missatge personal</th><th>Estat</th></tr></thead><tbody>${files}</tbody></table></div>
   ${g.alumnes.some(a=>!a.email)?'<p style="margin:0;font-size:12.5px;color:var(--soft)">Per afegir correus: a <b>👥 Grups i alumnes</b>, posa\'l a la mateixa línia del nom: <code>Cognoms, Nom; correu@inscamidemar.cat</code>.</p>':''}`;
   const compta=()=>{const n=$('ecT').querySelectorAll('.ck:checked').length;$('ecN').textContent=`${n} seleccionats`;$('ecEnvia').textContent=`Envia a ${n} alumne${n===1?'':'s'}`;$('ecEnvia').disabled=!n};
@@ -1413,6 +1440,9 @@ function obreEnviament(){
   $('ecCap').onclick=()=>{$('ecT').querySelectorAll('.ck').forEach(c=>c.checked=false);compta()};
   $('ecT').addEventListener('change',compta);compta();
   $('ecT').querySelectorAll('.ecM').forEach(t=>t.oninput=()=>{const al=g.alumnes[+t.dataset.m],v=t.value;if(v.trim())al.missatge=v;else delete al.missatge;save()});
+  const pintaFr=i=>{const al=g.alumnes[i],td=$('ecT').querySelector(`[data-fr="${i}"]`).parentElement;td.querySelector('.frT').textContent=al.frase?fraseTxt(al.frase):'sense frase motivadora';const x=td.querySelector('[data-frx]');if(al.frase&&!x)td.insertAdjacentHTML('beforeend',`<button type="button" class="btn sm" data-frx="${i}" title="Treu la frase">✕</button>`);if(!al.frase&&x)x.remove()};
+  $('ecT').addEventListener('click',ev=>{const b=ev.target.closest('[data-fr],[data-frx]');if(!b)return;if(b.dataset.fr!=null){const i=+b.dataset.fr;novaFrase(g,g.alumnes[i]);save();pintaFr(i)}else{const i=+b.dataset.frx;delete g.alumnes[i].frase;save();pintaFr(i)}});
+  $('ecFr').onclick=()=>{let n=0;g.alumnes.forEach((al,i)=>{if(!al.frase){novaFrase(g,al);pintaFr(i);n++}});save();avisaDlg(n?`${n} frases posades. Prem 🎲 per canviar-ne una.`:'Tots ja tenen frase (prem 🎲 per canviar-la).')};
   $('ecSug').onclick=()=>{let n=0;$('ecT').querySelectorAll('.ecM').forEach(t=>{if(t.value.trim())return;const al=g.alumnes[+t.dataset.m];t.value=al.missatge=suggereixMissatge(g,al);n++});save();avisaDlg(n?`${n} missatges suggerits. Revisa'ls i canvia el que calgui abans d'enviar.`:'Tots els alumnes ja tenen missatge (esborra el que vulguis regenerar).')};
   $('ecConf').classList.remove('on');$('ecEnvia').hidden=false;
   const d=$('dlgCorreu');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
