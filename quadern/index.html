@@ -521,7 +521,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <div id="ecBody" style="display:flex;flex-direction:column;gap:10px"></div>
       <p class="msg" id="ecMsg" style="margin:0"></p>
       <span class="confirma" id="ecConf"><span id="ecConfTxt"></span> <button type="button" class="btn sm del" id="ecSi">Sí, envia</button><button type="button" class="btn sm" id="ecNo">No</button></span>
-      <div class="dbtn"><button type="button" class="btn" id="ecProva" title="T'envia a tu el correu del primer alumne marcat">Envia'm una prova</button><span class="sp"></span><button type="button" class="btn pri" id="ecEnvia">Envia</button><button class="btn" value="fet">Tanca</button></div>
+      <div class="dbtn"><button type="button" class="btn" id="ecProva" title="T'envia a tu el correu de cada alumne marcat (màxim 5), amb el seu missatge i la seva fitxa">Envia'm una prova (marcats)</button><span class="sp"></span><button type="button" class="btn pri" id="ecEnvia">Envia</button><button class="btn" value="fet">Tanca</button></div>
     </form>
   </dialog>
   <dialog class="dlgal" id="dlgRub" aria-labelledby="rbH" style="width:min(720px,calc(100vw - 24px))">
@@ -1282,6 +1282,7 @@ function fitxaCursHTML(g,al){
   <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom,D.cfg.curs].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">Fitxa del curs · generada el ${new Date().toLocaleDateString('ca-ES')}</div></div>
   <div class="nota"><div class="t">Nota del curs</div><div class="v">${nc!=null?fmt(nc):'—'}</div>${q?`<span class="a ${q}">${q}</span>`:''}<div class="prog">mitjana dels trimestres fets</div></div></div>
   <div class="trow">${trow}</div>
+  ${(al.missatge||'').trim()?`<div class="com" style="margin:10px 0 0"><b>Missatge del professor.</b> ${esc(al.missatge.trim()).replace(/\n/g,'<br>')}</div>`:''}
   ${critIndDe(g,al)?`<div class="prog" style="margin:8px 0 0"><b>Avaluació amb criteris individualitzats</b>${al.critInd.motiu?' ('+esc(al.critInd.motiu)+')':''}: ${al.critInd.c.filter(c=>c.pes>0).map(c=>`${esc(c.nom)} ${fmt(c.pes)} %`).join(' · ')}.</div>`:''}
   <h3>Activitats i notes</h3><table class="tc">${capDesgloss}<tbody>${acts}</tbody></table>
   ${NT.some(x=>x.n!=null&&x.falten.length)?'<div class="prog">* Nota provisional: falta alguna activitat que compta.</div>':''}
@@ -1363,29 +1364,62 @@ async function pdfFitxa(html){
   finally{box.remove()}
 }
 const reMail=/[^\s;,<>()"']+@[^\s;,<>()"']+\.[a-z]{2,}/i;
+/* missatge personal de cada alumne (correu i fitxa del curs) */
+const fmtM=x=>fmt(Math.round(x*100)/100);
+function suggereixMissatge(g,al){
+  const L=actsDe(g.id).filter(a=>esExamen(a)).map(a=>({a,c:calc(a,al.id)})).filter(x=>x.c.any&&!x.c.np).map(x=>x.c.n10);
+  const T=[3,2,1].map(t=>notaTrim(g,al,t).n).find(n=>n!=null);
+  const tasques=actsDe(g.id).filter(a=>!esExamen(a)).map(a=>calc(a,al.id)).filter(c=>c.any&&!c.np).map(c=>c.n10);
+  const feinaBe=tasques.length&&tasques.every(n=>n>=8);
+  const P=[];
+  if(critIndDe(g,al)){
+    P.push('Estic molt content de com treballes: fas els exercicis a classe, ho entregues tot a temps i el teu dossier és molt complet i està molt ben presentat.');
+    P.push('Continua així, pas a pas. Repassa cada setmana el que hem fet a classe amb el dossier i els exercicis, i quan no entenguis alguna cosa, pregunta-m\'ho: és la millor manera d\'aprendre.');
+    return P.join('\n\n');
+  }
+  const m=L.length?L.reduce((x,y)=>x+y,0)/L.length:null,pri=L[0],ult=L[L.length-1],d=L.length>1?ult-pri:0;
+  if(feinaBe)P.push('Has fet la feina de classe i els deures quan tocava, i això es nota a la nota del trimestre.');
+  if(m==null){P.push('Recorda que la clau és portar la matèria al dia: estudia una mica cada setmana.');return P.join(' ')}
+  if(L.length>1&&d>=1.5)P.push(`Del primer al darrer examen has millorat molt (de ${fmtM(pri)} a ${fmtM(ult)}): això demostra que quan t'hi poses, funciona.`);
+  else if(L.length>1&&d<=-1.5)P.push(`Del primer al darrer examen has baixat (de ${fmtM(pri)} a ${fmtM(ult)}). Compte a deixar-ho tot per a l'últim dia: aquesta matèria es construeix setmana a setmana.`);
+  if(m>=9)P.push('Els teus exàmens són excel·lents. El repte ara és mantenir aquest ritme: continua repassant cada setmana i, si pots, ajuda algun company amb els dubtes; explicar-ho també t\'ho fa aprendre millor.');
+  else if(m>=7)P.push('Els exàmens t\'han anat bé. Per arribar a l\'excel·lent, revisa amb calma els errors que has fet als exàmens i fes problemes cada setmana, no només els dies abans de l\'examen.');
+  else if(m>=5)P.push('Has aprovat els exàmens, però pots treure molt més. El que et farà avançar és estudiar una mica cada setmana: repassa els apunts del que hem fet i fes els exercicis del Classroom quan toquen, no ho deixis tot per al final.');
+  else if(L.length>1&&d>=1.5)P.push('La mitjana dels exàmens encara no arriba al 5, però vas pel bon camí. Per consolidar-ho, segueix la classe setmana a setmana: dedica-hi 20 o 30 minuts dues vegades per setmana (repassa els apunts i fes un parell d\'exercicis) i pregunta\'m els dubtes a classe tan aviat com apareguin.');
+  else P.push('Els exàmens no t\'han anat bé i sé que pots fer-ho millor. La clau és seguir la classe setmana a setmana: dedica-hi 20 o 30 minuts dues vegades per setmana (repassa els apunts i fes un parell d\'exercicis) i pregunta\'m els dubtes a classe tan aviat com apareguin. Si ho fas així, el proper examen no et costarà tant.');
+  return P.join(' ');
+}
+function textAmbMissatge(P,al){
+  const nom=nomPila(al.nom),m=(al.missatge||'').trim();let t=P.text;
+  if(t.includes('{missatge}'))t=t.replace(/\{missatge\}/g,m);
+  else if(m){const ps=t.split('\n\n');ps.splice(Math.min(2,ps.length),0,m);t=ps.join('\n\n')}
+  return t.replace(/\{nom\}/g,nom).replace(/\n{3,}/g,'\n\n');
+}
 const plantillaCorreu=(g)=>({assumpte:`${g.assignatura||g.nom} · Fitxa del curs`,
   text:`Hola {nom},\n\nT'adjunto la teva fitxa del curs de ${g.assignatura||g.nom}: hi trobaràs les notes de cada trimestre, la teva evolució i el nivell de cada competència.\n\nSi tens cap dubte, en parlem a classe.\n\nSalutacions,\n${D.cfg.professor||'[el teu nom]'}`.trim()});
 function obreEnviament(){
   const g=G();if(!g)return;
   if(!connectat()){avisa('Per enviar correus cal connectar el Google Sheets a ⚙ Dades: els correus surten del teu compte a través del Sheets.');return}
   const P=g.correu=g.correu||plantillaCorreu(g);
-  const files=g.alumnes.map((al,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ck" ${al.email?'checked':'disabled'} aria-label="Envia a ${esc(al.nom)}"></td><td>${esc(al.nom)}</td><td>${al.email?esc(al.email):'<span style="color:var(--kot)">sense correu</span>'}</td><td class="n">${(()=>{const n=notaCurs(g,al);return n!=null?fmt(n):'—'})()}</td><td class="est">${al.fitxaEnviada?'enviada el '+esc(dataCat(al.fitxaEnviada.slice(0,10))):''}</td></tr>`).join('');
+  const files=g.alumnes.map((al,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ck" ${al.email?'checked':'disabled'} aria-label="Envia a ${esc(al.nom)}"></td><td><b>${i+1}.</b> ${esc(al.nom)}<div style="font-size:12px;color:var(--soft)">${al.email?esc(al.email):'<span style="color:var(--kot)">sense correu</span>'} · curs ${(()=>{const n=notaCurs(g,al);return n!=null?fmt(n):'—'})()}${critIndDe(g,al)?' · PI':''}</div></td><td><textarea class="ecM" data-m="${i}" rows="3" style="width:100%;min-width:260px;font:13px/1.35 inherit" placeholder="Missatge personal (opcional)">${esc(al.missatge||'')}</textarea></td><td class="est">${al.fitxaEnviada?'enviada el '+esc(dataCat(al.fitxaEnviada.slice(0,10))):''}</td></tr>`).join('');
   $('ecBody').innerHTML=`<div class="fila" style="margin:0"><label style="flex:1;min-width:240px">Assumpte<input type="text" id="ecAss" value="${esc(P.assumpte)}"></label></div>
-  <label class="tx">Missatge <span>{nom} es canvia pel nom de cada alumne. La fitxa del curs va adjunta en PDF.</span><textarea id="ecTxt" style="min-height:150px;font-weight:400">${esc(P.text)}</textarea></label>
-  <div class="bar" style="margin:0"><button type="button" class="btn sm" id="ecTots">Marca'ls tots</button><button type="button" class="btn sm" id="ecCap">Desmarca'ls tots</button><span class="msg" id="ecN"></span></div>
-  <div class="rtw" style="max-height:38vh"><table class="rt" id="ecT"><thead><tr><th></th><th>Alumne</th><th>Correu</th><th>Curs</th><th>Estat</th></tr></thead><tbody>${files}</tbody></table></div>
+  <label class="tx">Missatge <span>{nom} es canvia pel nom de cada alumne i {missatge} pel seu missatge personal (si no hi poses {missatge}, va després del primer paràgraf). La fitxa del curs va adjunta en PDF i també porta el missatge.</span><textarea id="ecTxt" style="min-height:150px;font-weight:400">${esc(P.text)}</textarea></label>
+  <div class="bar" style="margin:0"><button type="button" class="btn sm" id="ecSug" title="Omple els missatges buits segons les notes dels exàmens, l'evolució i la feina de classe">✨ Suggereix els missatges buits</button><button type="button" class="btn sm" id="ecTots">Marca'ls tots</button><button type="button" class="btn sm" id="ecCap">Desmarca'ls tots</button><span class="msg" id="ecN"></span></div>
+  <div class="rtw" style="max-height:38vh"><table class="rt" id="ecT"><thead><tr><th></th><th>Alumne</th><th>Missatge personal</th><th>Estat</th></tr></thead><tbody>${files}</tbody></table></div>
   ${g.alumnes.some(a=>!a.email)?'<p style="margin:0;font-size:12.5px;color:var(--soft)">Per afegir correus: a <b>👥 Grups i alumnes</b>, posa\'l a la mateixa línia del nom: <code>Cognoms, Nom; correu@inscamidemar.cat</code>.</p>':''}`;
   const compta=()=>{const n=$('ecT').querySelectorAll('.ck:checked').length;$('ecN').textContent=`${n} seleccionats`;$('ecEnvia').textContent=`Envia a ${n} alumne${n===1?'':'s'}`;$('ecEnvia').disabled=!n};
   $('ecAss').oninput=e=>{P.assumpte=e.target.value;save()};$('ecTxt').oninput=e=>{P.text=e.target.value;save()};
   $('ecTots').onclick=()=>{$('ecT').querySelectorAll('.ck:not(:disabled)').forEach(c=>c.checked=true);compta()};
   $('ecCap').onclick=()=>{$('ecT').querySelectorAll('.ck').forEach(c=>c.checked=false);compta()};
   $('ecT').addEventListener('change',compta);compta();
+  $('ecT').querySelectorAll('.ecM').forEach(t=>t.oninput=()=>{const al=g.alumnes[+t.dataset.m],v=t.value;if(v.trim())al.missatge=v;else delete al.missatge;save()});
+  $('ecSug').onclick=()=>{let n=0;$('ecT').querySelectorAll('.ecM').forEach(t=>{if(t.value.trim())return;const al=g.alumnes[+t.dataset.m];t.value=al.missatge=suggereixMissatge(g,al);n++});save();avisaDlg(n?`${n} missatges suggerits. Revisa'ls i canvia el que calgui abans d'enviar.`:'Tots els alumnes ja tenen missatge (esborra el que vulguis regenerar).')};
   $('ecConf').classList.remove('on');$('ecEnvia').hidden=false;
   const d=$('dlgCorreu');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
 }
 async function enviaUn(g,al,prova){
   const P=g.correu,nom=nomPila(al.nom);
-  const txt=P.text.replace(/\{nom\}/g,nom);
+  const txt=textAmbMissatge(P,al);
   const html='<div style="font:14px/1.5 Arial,sans-serif;color:#1C1C22">'+esc(txt).replace(/\n/g,'<br>')+'</div>';
   const pdf=await pdfFitxa(fitxaCursHTML(g,al));
   const j=await crida({accio:'correu',prova:!!prova,to:al.email||'',assumpte:P.assumpte.replace(/\{nom\}/g,nom),text:txt,html,nomRemitent:D.cfg.professor||'',pdf,fitxer:`Fitxa del curs - ${al.nom.replace(/[\\/:*?"<>|]/g,'')}.pdf`});
@@ -1393,8 +1427,12 @@ async function enviaUn(g,al,prova){
   return j;
 }
 const errCorreu=e=>e.message==='actualitza'?'L\'Apps Script del Sheets encara no sap enviar correus: afegeix-hi la funció d\'enviament (mira les instruccions).':e.message==='adreça'?'Adreça de correu no vàlida.':e.message==='quota'?'Has arribat al límit de correus d\'avui del teu compte.':errTxt(e)||e.message;
-$('ecProva').onclick=async()=>{const g=G(),r=$('ecT').querySelector('.ck:checked');const i=r?+r.closest('tr').dataset.i:0;const b=$('ecProva');b.disabled=true;const t=b.textContent;b.textContent='Enviant…';
-  try{const j=await enviaUn(g,g.alumnes[i],true);avisaDlg(`Prova enviada a ${j.to||'el teu correu'} (amb la fitxa de: ${g.alumnes[i].nom}). Mira-la abans d'enviar a tothom.`)}catch(e){avisaDlg('⚠ '+errCorreu(e),true)}finally{b.disabled=false;b.textContent=t}};
+$('ecProva').onclick=async()=>{const g=G(),rs=[...$('ecT').querySelectorAll('.ck:checked')].map(r=>+r.closest('tr').dataset.i);
+  if(rs.length>5){avisaDlg('Per a les proves, marca com a màxim 5 alumnes.',true);return}
+  const I=rs.length?rs:[0];const b=$('ecProva');b.disabled=true;const t=b.textContent;let to='',fets=[];
+  try{for(const i of I){b.textContent=`Enviant ${fets.length+1}/${I.length}…`;const j=await enviaUn(g,g.alumnes[i],true);to=j.to||to;fets.push(i+1)}
+    avisaDlg(`${fets.length} prova${fets.length===1?'':'es'} enviada${fets.length===1?'':'es'} a ${to||'el teu correu'} (alumnes ${fets.join(', ')}). Mira-les abans d'enviar a tothom.`)}
+  catch(e){avisaDlg('⚠ '+errCorreu(e)+(fets.length?` (s'han enviat les dels alumnes ${fets.join(', ')})`:''),true)}finally{b.disabled=false;b.textContent=t}};
 function avisaDlg(s,ko){const m=$('ecMsg');m.textContent=s;m.style.color=ko?'var(--kot)':'var(--okt)'}
 $('ecEnvia').onclick=()=>{const n=$('ecT').querySelectorAll('.ck:checked').length;$('ecConfTxt').textContent=`S'enviaran ${n} correus des del teu compte, cadascun amb la seva fitxa. Segur?`;$('ecConf').classList.add('on')};
 $('ecNo').onclick=()=>$('ecConf').classList.remove('on');
