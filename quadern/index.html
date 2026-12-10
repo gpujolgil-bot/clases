@@ -633,7 +633,11 @@ let D={versio:3,cfg:{institut:'',professor:'',curs:''},grups:[],acts:[],regs:{},
 const save=()=>{if(typeof programaDesat==='function')programaDesat();if(typeof programaSync==='function')programaSync()};
 const G=()=>D.grups.find(g=>g.id===D.ui.grup)||null;
 const A=()=>D.acts.find(a=>a.id===D.ui.act)||null;
-const actsDe=gid=>D.acts.filter(a=>a.grups.includes(gid)).sort((a,b)=>(a.data||'').localeCompare(b.data||'')||a.titol.localeCompare(b.titol));
+/* filtre de les fitxes: si el grup té «fitxaFiltre» (p. ex. Química), les fitxes només mostren les activitats amb aquesta paraula al títol */
+let FF='';const nrmF=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const ambFiltre=(g,f)=>{const ant=FF;FF=nrmF(g&&g.fitxaFiltre);try{return f()}finally{FF=ant}};
+const assigFitxa=g=>FF?`${g.assignatura||''} (part de ${(g.fitxaFiltre||'').trim()})`:g.assignatura;
+const actsDe=gid=>D.acts.filter(a=>a.grups.includes(gid)&&(!FF||nrmF(a.titol).includes(FF))).sort((a,b)=>(a.data||'').localeCompare(b.data||'')||a.titol.localeCompare(b.titol));
 const apsDe=a=>{const o=[];a.blocs.forEach((b,k)=>b.aps.forEach((p,j)=>o.push({...p,bloc:k,first:j===0})));return o};
 const maxDe=a=>r2(apsDe(a).reduce((s,p)=>s+(+p.max||0),0));
 const reg=(aid,alid,crea)=>{if(!D.regs[aid]){if(!crea)return null;D.regs[aid]={}}if(!D.regs[aid][alid]){if(!crea)return null;D.regs[aid][alid]={p:{}}}return D.regs[aid][alid]};
@@ -866,8 +870,11 @@ function desglossTrim(g,al,t){
     const nt=notaTrim(g,al,t);
     return {crit:true,G,sense:L.filter(a=>!C.some(c=>c.id===catDe(g,a))),total:nt.n,falten:nt.falten.length>0}}
   const amb=L.some(a=>typeof a.pes==='number'&&a.pes>0),R=[];let sw=0;
-  L.forEach(a=>{const w=amb?(typeof a.pes==='number'?a.pes:0):1;if(!(w>0))return;const x=fila(a);x.w=w;if(x.n!=null)sw+=w;R.push(x)});
-  R.forEach(x=>x.ap=x.n!=null&&sw?x.n*x.w/sw:null);
+  L.forEach(a=>{const w=amb?(typeof a.pes==='number'?a.pes:0):1;if(!(w>0)&&!(amb&&a.pes===0))return;const x=fila(a);x.w=w;if(x.n!=null)sw+=w;R.push(x)});
+  R.forEach(x=>x.ap=x.w>0&&x.n!=null&&sw?x.n*x.w/sw:null);
+  const Z=R.filter(x=>!(x.w>0)).sort(ord),P=R.filter(x=>x.w>0);
+  if(Z.length){const swP=P.reduce((z,x)=>z+x.w,0);if(FF&&swP)P.forEach(x=>x.wv=x.w*100/swP);
+    return {crit:false,amb,zero:true,G:[P.length&&{nom:'Nota que compta',files:P.sort(ord)},{nom:'Activitats ja incloses en la nota de dalt (no sumen a part)',files:Z}].filter(Boolean),total:notaTrim(g,al,t).n,falten:P.some(x=>x.n==null)};}
   const ex=R.filter(x=>esExamen(x.a)).sort(ord),al2=R.filter(x=>!esExamen(x.a)).sort(ord);
   return {crit:false,amb,G:[ex.length&&{nom:'Exàmens',files:ex},al2.length&&{nom:'Treball a classe i altres',files:al2}].filter(Boolean),total:notaTrim(g,al,t).n,falten:R.some(x=>x.n==null)};
 }
@@ -876,7 +883,7 @@ function filesDesgloss(d){let h='';
   d.G.forEach(gr=>{
     h+=d.crit?`<tr class="gr"><td colspan="2"><b>${esc(gr.nom)}</b></td><td class="n"><b>${gr.m!=null?fmt(gr.m):'—'}</b></td><td class="n">${fmt(gr.pes)} %</td><td class="n"><b>${gr.ap!=null?fmt(gr.ap):'—'}</b></td></tr>`
              :`<tr class="gr"><td colspan="5"><b>${esc(gr.nom)}</b></td></tr>`;
-    gr.files.forEach(x=>h+=`<tr><td>${esc(dataCat(x.a.data))}</td><td>${esc(x.a.titol)}</td><td class="n">${x.n!=null?fmt(x.n):x.np?'NP':'—'}</td><td class="n">${d.crit?'':d.amb?fmt(x.w)+' %':'='}</td><td class="n">${d.crit?'':x.ap!=null?fmt(x.ap):'—'}</td></tr>`);
+    gr.files.forEach(x=>h+=`<tr><td>${esc(dataCat(x.a.data))}</td><td>${esc(x.a.titol)}</td><td class="n">${x.n!=null?fmt(x.n):x.np?'NP':'—'}</td><td class="n">${d.crit?'':d.amb?(x.w>0?fmt(x.wv!=null?x.wv:x.w)+' %':'—'):'='}</td><td class="n">${d.crit?'':x.ap!=null?fmt(x.ap):'—'}</td></tr>`);
     if(gr.man)h+=`<tr><td></td><td colspan="4" style="color:#62616B">${gr.m!=null?'nota posada pel professor (criteris individualitzats)':'encara sense nota'}</td></tr>`;
     else if(d.crit&&!gr.files.length)h+=`<tr><td></td><td colspan="4" style="color:#9A99A3">encara cap activitat</td></tr>`;
   });
@@ -888,7 +895,8 @@ function desglossHTML(g,al,t){
   <tr class="tt"><td colspan="4">Nota del ${TRN[t]} trimestre${d.falten?' (provisional)':''}</td><td class="n">${fmt(d.total)}</td></tr></tbody></table>
   <div class="prog">${d.ind?`Aporta = nota de cada apartat × el seu pes (criteris individualitzats${d.motiu?': '+esc(d.motiu):''}).`:d.crit?'Aporta = mitjana de cada apartat × el seu pes (criteris del departament).':'Aporta = nota × pes.'} ${d.falten?'Provisional: falta alguna nota que compta.':''}</div></div>`;
 }
-function fitxaHTML(g,a,al){
+function fitxaHTML(g,a,al){return ambFiltre(g,()=>fitxaHTML0(g,a,al))}
+function fitxaHTML0(g,a,al){
   const c=calc(a,al.id),cv=canvi(a,g,al),pa=anterior(a,g),aps=apsDe(a),q=c.any&&!c.np?assol(c.n10):'';
   const nota=c.np?'NP':c.any?fmt(c.n10):'—';
   const ex=a.blocs.map((b,k)=>{const p=c.smax[k]?c.subs[k]/c.smax[k]*100:0;return `<span>${esc(b.titol)}</span><span class="tr"><i class="${cls(p)}" style="width:${Math.max(2,p)}%"></i></span><b>${fmt(c.subs[k])} / ${fmt(c.smax[k])}</b>`}).join('');
@@ -898,7 +906,7 @@ function fitxaHTML(g,a,al){
   const com=(c.r.com||'').trim()||suggerir(a,g,al),evo=evoSVG(g,al,a);
   const multi=a.blocs.length>1;
   return `<article class="fitxa">
-  <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">${esc(a.titol)}${a.data?' · '+esc(dataCat(a.data)):''}</div></div>
+  <div class="fcap"><div><div class="t">${esc([D.cfg.institut,assigFitxa(g),g.nivell,g.nom].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">${esc(a.titol)}${a.data?' · '+esc(dataCat(a.data)):''}</div></div>
   <div class="nota"><div class="t">Nota</div><div class="v">${nota}</div>${c.any&&!c.np&&c.max!==10&&!esLing(a)?`<div class="pts">${fmt(c.tot)} de ${fmt(c.max)} punts</div>`:''}${q?`<span class="a ${q}">${q}</span>`:''}${cv.d!=null?`<div class="prog">${esc(pa.titol)}: ${fmt(cv.prev)} <b style="color:${cv.c==='up'?'#0E6A35':cv.c==='dn'?'#A8261D':'#62616B'}">${cv.txt}</b></div>`:''}</div></div>
   ${esLing(a)&&c.any&&!c.np?`<h3>Competència lingüística</h3><table class="tc"><thead><tr><th>Aspecte</th><th style="text-align:center">Nivell</th><th>Què vol dir</th></tr></thead><tbody>${a.blocs.map(b=>{const p0=b.aps[0],v=c.r.p[p0.id],L=typeof v==='number'?assol(v):'',d=(LING.find(x=>x[0]===b.titol)||[0,{}])[1];return `<tr><td><b>${esc(b.titol)}</b></td><td style="text-align:center">${L?`<span class="a ${L}">${L}</span>`:'—'}</td><td>${esc(d[L]||'')}</td></tr>`}).join('')}</tbody></table>`:''}
   ${!esLing(a)&&c.any&&!c.np?`${multi?`<h3>Com t'ha anat cada part</h3><div class="exb">${ex}</div>`:''}${taula&&aps.length>1?`<h3>Punts per apartat</h3>${taula}`:''}`:esLing(a)&&c.any&&!c.np?'':'<p>No hi ha notes d\'aquesta activitat.</p>'}
@@ -1267,8 +1275,9 @@ function construeixCurs(){
 $('trims').addEventListener('click',ev=>{const b=ev.target.closest('[data-tr]');if(!b)return;D.ui.trim=+b.dataset.tr;save();construeixCurs()});
 $('bDesaTrim').onclick=()=>{D.cfg.fiT1=$('cfgT1').value;D.cfg.fiT2=$('cfgT2').value;save();construeixCurs();avisa('Dates dels trimestres desades.')};
 
-function fitxaCursHTML(g,al){
-  const C=compDe(g),nc=notaCurs(g,al),q=nc!=null?assol(nc):'';
+function fitxaCursHTML(g,al){return ambFiltre(g,()=>fitxaCursHTML0(g,al))}
+function fitxaCursHTML0(g,al){
+  const C=FF?ceUsades(g,0):compDe(g),nc=notaCurs(g,al),q=nc!=null?assol(nc):'';
   const NT=[1,2,3].map(t=>({t,...notaTrim(g,al,t),L:actsTrim(g,t)}));
   const trow=NT.map(x=>`<div><div class="k">${TRN[x.t]} trimestre</div><div class="v">${x.n!=null?fmt(x.n):'—'}</div>${x.n!=null?`<span class="a ${assol(x.n)}">${assol(x.n)}</span>`:''}</div>`).join('');
   let acts='';
@@ -1281,7 +1290,7 @@ function fitxaCursHTML(g,al){
   const coms=actsDe(g.id).map(a=>({a,t:((reg(a.id,al.id)||{}).com||'').trim()})).filter(x=>x.t);
   const evo=evoSVG(g,al,null);
   return `<article class="fitxa fc">
-  <div class="fcap"><div><div class="t">${esc([D.cfg.institut,g.assignatura,g.nivell,g.nom,D.cfg.curs].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">Fitxa del curs · generada el ${new Date().toLocaleDateString('ca-ES')}</div></div>
+  <div class="fcap"><div><div class="t">${esc([D.cfg.institut,assigFitxa(g),g.nivell,g.nom,D.cfg.curs].filter(Boolean).join(' · '))}</div><h2>${esc(al.nom)}</h2><div class="prog">Fitxa del curs · generada el ${new Date().toLocaleDateString('ca-ES')}</div></div>
   <div class="nota"><div class="t">Nota del curs</div><div class="v">${nc!=null?fmt(nc):'—'}</div>${q?`<span class="a ${q}">${q}</span>`:''}<div class="prog">mitjana dels trimestres fets</div></div></div>
   <div class="trow">${trow}</div>
   ${(al.missatge||'').trim()||al.frase?`<div class="com" style="margin:10px 0 0">${(al.missatge||'').trim()?`<b>Missatge del professor.</b> ${esc(al.missatge.trim()).replace(/\n/g,'<br>')}`:''}${al.frase?`<div style="margin-top:${(al.missatge||'').trim()?'6px':'0'};font-style:italic">${esc(fraseTxt(al.frase))}</div>`:''}</div>`:''}
@@ -1704,6 +1713,7 @@ function construeixGrups(){
     <div class="panell"><h3>Dades del grup</h3>
     <div class="fila"><label style="flex:1">Nom del grup<input type="text" id="gNom" value="${esc(g.nom)}"></label></div>
     <div class="fila"><label>Nivell<input type="text" id="gNiv" value="${esc(g.nivell||'')}" placeholder="4t ESO"></label><label style="flex:1">Assignatura<input type="text" id="gAss" value="${esc(g.assignatura||'')}" placeholder="Física i Química"></label></div>
+    <div class="fila"><label style="flex:1">Fitxes dels alumnes: només les activitats que diguin <span>(buit = totes; p. ex. «Química» si només fas aquesta part)</span><input type="text" id="gFiltre" value="${esc(g.fitxaFiltre||'')}" placeholder="Química"></label></div>
     <button class="btn" id="bDesaGrup">Desa</button>
     <h3 style="margin-top:20px">Competències específiques</h3><p>Una per línia: <code>codi | descripció</code>. Són les que pots vincular als exercicis i les que surten a la fitxa del curs. ${Array.isArray(g.comp)&&g.comp.length?'Llista personalitzada.':`Ara fa servir les del currículum: <b>${esc((CURRICULUM[presetDe(g)]||{nom:'cap (no s\'ha reconegut l\'assignatura)'}).nom)}</b>.`}</p>
     <textarea id="taCE" spellcheck="false" style="min-height:150px">${esc(compDe(g).map(c=>c.id+' | '+c.t).join('\n'))}</textarea>
@@ -1733,7 +1743,7 @@ function construeixGrups(){
   $('bExpAlX').onclick=()=>{if(!window.XLSX)return;const ws=XLSX.utils.aoa_to_sheet([['Núm','Alumne','Cognoms','Nom'],...g.alumnes.map((a,i)=>{const[c,n]=a.nom.split(',');return [i+1,a.nom,(c||'').trim(),(n||'').trim()]})]);ws['!cols']=[{wch:5},{wch:34},{wch:24},{wch:18}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Alumnes');XLSX.writeFile(wb,`alumnes_${slug(g.nom)}.xlsx`)};
   $('bDesaCE').onclick=()=>{const L=$('taCE').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.indexOf('|');return k<0?{id:l.split(/\s+/)[0],t:l.split(/\s+/).slice(1).join(' ')}:{id:l.slice(0,k).trim(),t:l.slice(k+1).trim()}}).filter(c=>c.id);g.comp=L;save();construeixGrups();avisa(`${L.length} competències desades.`)};
   $('bPresetCE').onclick=()=>{const k=$('selPreset').value;g.comp=CURRICULUM[k].ce.map(([id,t])=>({id,t}));save();construeixGrups();avisa('Competències del currículum posades.')};
-  $('bDesaGrup').onclick=()=>{g.nom=$('gNom').value.trim()||g.nom;g.nivell=$('gNiv').value.trim();g.assignatura=$('gAss').value.trim();save();refresca();avisa('Grup desat.')};
+  $('bDesaGrup').onclick=()=>{g.nom=$('gNom').value.trim()||g.nom;g.nivell=$('gNiv').value.trim();g.assignatura=$('gAss').value.trim();const ff=$('gFiltre').value.trim();if(ff)g.fitxaFiltre=ff;else delete g.fitxaFiltre;save();refresca();avisa('Grup desat.')};
   confirma('bEsbGrup','confGrup','bGrupSi','bGrupNo',()=>{const id=g.id;D.acts.forEach(a=>a.grups=a.grups.filter(x=>x!==id));const morts=D.acts.filter(a=>!a.grups.length).map(a=>a.id);D.acts=D.acts.filter(a=>a.grups.length);morts.forEach(id2=>delete D.regs[id2]);const ids=new Set(g.alumnes.map(a=>a.id));for(const aid in D.regs)for(const k in D.regs[aid])if(ids.has(k))delete D.regs[aid][k];D.grups=D.grups.filter(x=>x.id!==id);D.ui.grup=D.grups[0]?D.grups[0].id:null;D.ui.act=null;save();refresca();avisa('Grup esborrat.')});
 }
 
