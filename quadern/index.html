@@ -308,6 +308,22 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
   #informe h2{font-size:16px;margin:0 0 4px}
   #informe .tiles .v{font-size:16px}
 }
+/* temari i adaptacions */
+.tema{margin:0 0 12px}.tema h3{margin:0;font-size:16px}.tmpi{margin:0 0 12px}
+.tmcap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:flex-start;margin:0 0 8px}
+.tmsub,.tmbuit{color:var(--soft);font-size:12.5px}.tmacc,.tmch{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tmtxt{margin:0 0 8px;white-space:pre-line;font-size:13px;color:var(--soft);max-width:90ch}
+.tema .fxl li{justify-content:flex-start}.tema .tw2{margin:10px 0 0}
+.tme{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.tme.pendent{background:var(--ko);color:var(--kot)}.tme.demanada{background:var(--mig);color:var(--migt)}.tme.feta{background:var(--ok);color:var(--okt)}
+.tmgr{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px}
+.pfmes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:8px 16px}.pfmes .chk{align-items:flex-start;font-weight:500}
+.tme.per-revisar{background:var(--sel);color:var(--focus)}
+.tmcua{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--mig);color:var(--migt);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13.5px}.tmcua .btn{text-decoration:none;color:var(--ink)}
+.tmnota{display:block;color:var(--soft);font-size:12.5px;white-space:pre-line}
+.lnkm{border:0;background:none;padding:0;color:var(--focus);text-decoration:underline;cursor:pointer;text-align:left;font-size:13px}
+.tmdoc{width:100%;height:calc(100vh - 290px);min-height:320px;border:1px solid var(--line);border-radius:8px;background:#fff}
+#mtMes2 summary{cursor:pointer;color:var(--focus);font-weight:600;font-size:13px}
 </style>
 </head>
 <body>
@@ -377,6 +393,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
     <button role="tab" data-t="resultats">2 · Resultats i comentaris</button>
     <button role="tab" data-t="fitxes">3 · Fitxes</button>
     <button role="tab" data-t="curs">4 · Curs</button>
+    <button role="tab" data-t="temari">📚 Temari</button>
     <button role="tab" data-t="activitats">✎ Activitats</button>
     <button role="tab" data-t="grups">👥 Grups i alumnes</button>
     <button role="tab" data-t="dades">⚙ Dades</button>
@@ -441,6 +458,11 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <div class="fila" style="margin:8px 0 0"><label>Final del 1r trimestre<input type="date" id="cfgT1"></label><label>Final del 2n trimestre<input type="date" id="cfgT2"></label><button class="btn sm" id="bDesaTrim">Desa</button></div>
       <p style="margin:4px 0 0">Serveix per saber de quin trimestre és cada activitat segons la data. A cada activitat també pots triar el trimestre a mà.</p>
     </details>
+  </section>
+  <!-- TEMARI -->
+  <section id="t-temari" role="tabpanel" hidden>
+    <div class="ajuda">Aquí tens els <b>temes</b> del grup amb el seu material, i l'<b>adaptació</b> de cada tema per als alumnes que la necessiten. Demana-ho aquí i Claude ho farà amb el connector del quadern. Només rep <b>el codi de l'alumne</b> i les mesures, mai el nom. El document torna aquí, i tu l'has de donar per bo.</div>
+    <div id="temariBox"></div>
   </section>
   <!-- ACTIVITATS -->
   <section id="t-activitats" role="tabpanel" hidden>
@@ -508,7 +530,7 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
         <div class="bar" style="margin:0"><button type="button" class="btn sm" id="dlgPuja">📎 Adjunta fotos o PDF</button><span class="msg" id="dlgFxMsg"></span></div>
         <input type="file" id="fFx" accept="image/*,application/pdf" multiple hidden></div>
       <p class="msg" id="dlgHist" style="margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap" hidden></p>
-      <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><button type="button" class="btn sm" id="dlgCrit" title="Fitxa del curs i criteris individualitzats (PI)">⚙ Criteris (PI)</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
+      <div class="dbtn"><button type="button" class="btn sm" id="dlgSug">↻ Suggereix el comentari</button><button type="button" class="btn sm" id="dlgCrit" title="Fitxa del curs i criteris individualitzats (PI)">⚙ Criteris (PI)</button><button type="button" class="btn sm" id="dlgAdapt" title="Com ha de ser el seu material i adaptacions de cada tema">📚 Material adaptat</button><span class="sp"></span><button type="button" class="btn" id="dlgAnt" aria-label="Alumne anterior">◂</button><button type="button" class="btn" id="dlgSeg" aria-label="Alumne següent">▸</button><button class="btn pri" value="fet">Fet</button></div>
     </form>
   </dialog>
   <dialog class="dlgal" id="dlgCurs" aria-label="Fitxa del curs" style="width:min(880px,calc(100vw - 24px))">
@@ -559,6 +581,52 @@ table.ct{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-
       <div class="rtw" style="max-height:46vh"><table class="rt lt"><thead><tr><th>Té examen</th><th>#</th><th>Alumne</th><th>Pàgines</th></tr></thead><tbody id="ltT"></tbody></table></div>
       <p class="msg" id="ltMsg" style="margin:0"></p>
       <div class="dbtn"><span class="sp"></span><button type="button" class="btn pri" id="ltPuja" disabled>Puja</button><button class="btn" value="fet">Tanca</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgTema" aria-labelledby="tmH" style="width:min(640px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t">Temari</div><h2 id="tmH">Tema nou</h2></div></div>
+      <div class="fila" style="margin:0"><label style="flex:1">Títol<input type="text" id="tmTitol" placeholder="p. ex. Unitat 2 · Les forces"></label><label>Trimestre<select id="tmTrim"><option value="">—</option><option value="1">1r</option><option value="2">2n</option><option value="3">3r</option></select></label></div>
+      <div><b style="font-size:13px">Grups</b><div id="tmGrups" class="tmgr"></div></div>
+      <label class="tx">Què hi entra <span>Conceptes, ordre i tipus d'exercicis. Claude ho fa servir per preparar el material.</span><textarea id="tmText" style="font-weight:400;min-height:130px"></textarea></label>
+      <p class="msg" id="tmMsg" style="margin:0"></p>
+      <div class="dbtn"><span class="sp"></span><button class="btn" value="cancel">Cancel·la</button><button type="button" class="btn pri" id="tmDesa">Desa el tema</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgMat" aria-labelledby="mtH" style="width:min(820px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t" id="mtTit"></div><h2 id="mtH"></h2></div></div>
+      <div class="fxbox" id="mtPerfil"><div class="fxcap"><b>Com ha de ser el seu material</b></div><div class="crit" style="border:0;padding:0;margin:0" id="mtMes"></div><div><button type="button" class="btn sm" id="mtEdita">✎ Canvia les mesures</button></div></div>
+      <div class="fila" style="margin:0"><label>Què vols<select id="mtTipus"></select></label><label>Format<select id="mtFormat"></select></label></div>
+      <label class="tx">Indicacions <span>Opcional. Per exemple: «8 exercicis, els dos últims amb gràfica».</span><textarea id="mtIndic" style="font-weight:400;min-height:56px"></textarea></label>
+      <div class="bar" style="margin:0"><button type="button" class="btn pri" id="mtDemana">✦ Demana-ho a Claude</button></div>
+      <div class="tmcua" id="mtCua" style="margin:0" hidden><span id="mtCuaT"></span><a class="btn sm" href="claude://claude.ai/new?q=Fes%20els%20enc%C3%A0rrecs%20pendents%20del%20quadern">Obre Claude ↗</a><button type="button" class="btn sm" id="mtTreuCua">Cancel·la l'encàrrec</button></div>
+      <div class="fxbox"><div class="fxcap"><b>Documents</b></div>
+        <ul class="fxl" id="mtFx"></ul>
+        <details id="mtMes2"><summary>Afegeix un fitxer o un enllaç teu</summary>
+        <div class="bar" style="margin:8px 0"><button type="button" class="btn sm" id="mtPuja">📎 Adjunta fitxers</button><input type="file" id="fMt" accept=".pdf,.html,.htm,.doc,.docx,.odt,.pptx,image/*" multiple hidden></div>
+        <div class="fila" style="margin:0"><label>Nom<input type="text" id="mtNomE" placeholder="Apunts"></label><label style="flex:1">Enllaç<input type="text" id="mtUrl" inputmode="url" placeholder="https://"></label><button type="button" class="btn sm" id="mtAfegeix">🔗 Afegeix l'enllaç</button></div></details></div>
+      <p class="msg" id="mtMsg" role="status" style="margin:0"></p>
+      <div class="dbtn"><span class="sp"></span><button class="btn pri" value="fet">Fet</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgPerfil" aria-labelledby="pfNom" style="width:min(680px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><div><div class="t">Com ha de ser el seu material</div><h2 id="pfNom"></h2></div></div>
+      <p style="margin:0;font-size:13px;color:var(--soft)">Claude rebrà aquestes mesures amb el codi <b id="pfCodi"></b>, sense el nom. Valen per a tots els temes.</p>
+      <div id="pfMes" class="pfmes"></div>
+      <label class="tx">Altres mesures <span>Escriu què necessita, no el diagnòstic.</span><textarea id="pfTxt" style="font-weight:400" placeholder="p. ex. Màxim dues pàgines. Deixar les fórmules aïllades."></textarea></label>
+      <p class="msg" id="pfMsg" style="margin:0"></p>
+      <div class="dbtn"><button type="button" class="btn sm del" id="pfTreu">Treu les mesures</button><span class="sp"></span><button class="btn" value="cancel">Cancel·la</button><button type="button" class="btn pri" id="pfDesa">Desa</button></div>
+    </form>
+  </dialog>
+  <dialog class="dlgal" id="dlgDoc" aria-labelledby="dcNom" style="width:min(980px,calc(100vw - 24px))">
+    <form method="dialog" class="dlg">
+      <div class="dcap"><h2 id="dcNom"></h2></div>
+      <p id="dcNota" class="tmnota" style="margin:0" hidden></p>
+      <iframe id="dcFr" title="Document" sandbox="allow-scripts allow-modals allow-popups" class="tmdoc"></iframe>
+      <p class="msg" id="dcMsg" role="status" style="margin:0"></p>
+      <div class="dbtn"><button type="button" class="btn" id="dcPrint">Imprimeix o desa el PDF</button><button type="button" class="btn" id="dcBaixa">Baixa l'HTML</button><span class="sp"></span><button type="button" class="btn ok" id="dcBo">✓ Dona per bo</button><button class="btn pri" value="fet">Tanca</button></div>
     </form>
   </dialog>
   <div id="informe"></div>
@@ -698,13 +766,13 @@ function pintaSels(){
 }
 $('selGrup').onchange=e=>{D.ui.grup=e.target.value;D.ui.act=null;D.ui.al=0;save();refresca()};
 $('selAct').onchange=e=>{D.ui.act=e.target.value;save();refresca()};
-const TABS=['notes','resultats','fitxes','curs','activitats','grups','dades'];
+const TABS=['notes','resultats','fitxes','curs','temari','activitats','grups','dades'];
 function mostra(tb){
   if(!TABS.includes(tb))tb='notes';D.ui.tab=tb;save();
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tb));
   TABS.forEach(x=>$('t-'+x).hidden=x!==tb);
   $('barAct').querySelectorAll('button').forEach(b=>{if(b.id!=='bDesaRapid')b.hidden=!['notes','resultats','fitxes'].includes(tb)});
-  ({notes:construeixNotes,resultats:construeixResultats,fitxes:construeixFitxes,curs:construeixCurs,activitats:construeixActs,grups:construeixGrups,dades:construeixDades})[tb]();
+  ({notes:construeixNotes,resultats:construeixResultats,fitxes:construeixFitxes,curs:construeixCurs,temari:construeixTemari,activitats:construeixActs,grups:construeixGrups,dades:construeixDades})[tb]();
   if(location.hash!=='#'+tb)history.replaceState(null,'','#'+tb);
 }
 $('tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)mostra(b.dataset.t)});
@@ -1744,8 +1812,127 @@ function construeixGrups(){
   $('bDesaCE').onclick=()=>{const L=$('taCE').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.indexOf('|');return k<0?{id:l.split(/\s+/)[0],t:l.split(/\s+/).slice(1).join(' ')}:{id:l.slice(0,k).trim(),t:l.slice(k+1).trim()}}).filter(c=>c.id);g.comp=L;save();construeixGrups();avisa(`${L.length} competències desades.`)};
   $('bPresetCE').onclick=()=>{const k=$('selPreset').value;g.comp=CURRICULUM[k].ce.map(([id,t])=>({id,t}));save();construeixGrups();avisa('Competències del currículum posades.')};
   $('bDesaGrup').onclick=()=>{g.nom=$('gNom').value.trim()||g.nom;g.nivell=$('gNiv').value.trim();g.assignatura=$('gAss').value.trim();const ff=$('gFiltre').value.trim();if(ff)g.fitxaFiltre=ff;else delete g.fitxaFiltre;save();refresca();avisa('Grup desat.')};
-  confirma('bEsbGrup','confGrup','bGrupSi','bGrupNo',()=>{const id=g.id;D.acts.forEach(a=>a.grups=a.grups.filter(x=>x!==id));const morts=D.acts.filter(a=>!a.grups.length).map(a=>a.id);D.acts=D.acts.filter(a=>a.grups.length);morts.forEach(id2=>delete D.regs[id2]);const ids=new Set(g.alumnes.map(a=>a.id));for(const aid in D.regs)for(const k in D.regs[aid])if(ids.has(k))delete D.regs[aid][k];D.grups=D.grups.filter(x=>x.id!==id);D.ui.grup=D.grups[0]?D.grups[0].id:null;D.ui.act=null;save();refresca();avisa('Grup esborrat.')});
+  confirma('bEsbGrup','confGrup','bGrupSi','bGrupNo',()=>{const id=g.id;salvaTemes(g);D.acts.forEach(a=>a.grups=a.grups.filter(x=>x!==id));const morts=D.acts.filter(a=>!a.grups.length).map(a=>a.id);D.acts=D.acts.filter(a=>a.grups.length);morts.forEach(id2=>delete D.regs[id2]);const ids=new Set(g.alumnes.map(a=>a.id));for(const aid in D.regs)for(const k in D.regs[aid])if(ids.has(k))delete D.regs[aid][k];D.grups=D.grups.filter(x=>x.id!==id);D.ui.grup=D.grups[0]?D.grups[0].id:null;D.ui.act=null;save();refresca();avisa('Grup esborrat.')});
 }
+
+/* ====================== 📚 TEMARI I ADAPTACIONS (PI) ====================== */
+/* Els temes viuen dins del grup que els crea (g.temari) i es poden veure des d'altres grups (t.grups).
+   t = {id,titol,trim,grups,text,mat:[],gen:{encàrrec de la classe},ad:{idAlumne:{tipus,format,indic,demanat,mat:[]}}} · material amb rev = per revisar · al.adapt = {on,mes:[],txt} */
+const MESURES=[['lletra','Lletra més gran i clara, amb més espai entre línies'],['frases','Frases curtes i vocabulari senzill'],['passos','Enunciats dividits en passos curts, una pregunta cada vegada'],['exemples','Un exemple resolt abans de cada tipus d\'exercici'],['visual','Suport visual: esquemes, dibuixos i taules'],['glossari','Glossari de paraules clau'],['formulari','Formulari i dades sempre a la vista'],['espai','Espai per respondre al mateix full'],['menys','Menys exercicis: només els essencials'],['minims','Només els objectius mínims del tema'],['llengua','Suport lingüístic: termes clau també en la llengua de l\'alumne (indica-la a sota)'],['ampliacio','Ampliació: reptes i més profunditat']];
+const TIPMAT={apunts:'Apunts del tema',fitxa:'Fitxa d\'exercicis',resum:'Resum o esquema d\'una pàgina',examen:'Examen o prova',activitat:'Activitat interactiva'};
+const FORMAT={pdf:'Document per imprimir (PDF)',html:'Pàgina interactiva',artefacte:'Artefacte de Claude (enllaç)'};
+const ORDRE='Fes els encàrrecs pendents del quadern';
+const temesDeGrup=gid=>D.grups.flatMap(g=>g.temari||[]).filter(t=>(t.grups||[]).includes(gid)).sort((a,b)=>(a.trim||9)-(b.trim||9)||natCmp(a.titol,b.titol));
+const temaPer=id=>D.grups.flatMap(g=>g.temari||[]).find(t=>t.id===id)||null;
+const alPer=id=>{for(const g of D.grups){const i=g.alumnes.findIndex(a=>a.id===id);if(i>=0)return {g,al:g.alumnes[i],i}}return null};
+const teAdapt=al=>!!((al.adapt&&al.adapt.on)||al.critInd);
+const mesuresDe=al=>{const m=(al.adapt&&al.adapt.mes)||[];return MESURES.filter(x=>m.includes(x[0])).map(x=>x[1])};
+const senseMesures=al=>!mesuresDe(al).length&&!((al.adapt||{}).txt||'').trim();
+const adDe=(t,alid,crea)=>{if(!t)return null;if(!(t.ad||{})[alid]){if(!crea)return null;t.ad=t.ad||{};t.ad[alid]={mat:[]}}return t.ad[alid]};
+const estatDe=x=>x&&x.demanat?'demanada':x&&(x.mat||[]).some(f=>f.rev)?'per revisar':x&&(x.mat||[]).length?'feta':'pendent';
+const xip=e=>`<span class="tme ${e.replace(' ','-')}">${e}</span>`;
+const aLaCua=()=>D.grups.flatMap(g=>g.temari||[]).reduce((n,t)=>n+(t.gen&&t.gen.demanat?1:0)+Object.values(t.ad||{}).filter(x=>x.demanat).length,0);
+const obreDlg=id=>{const d=$(id);if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}};
+const missatge=(id,s,ko)=>{const m=$(id);m.textContent=s;m.style.color=ko?'var(--kot)':'var(--okt)'};
+const urlOk=u=>{try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:''}catch(e){return ''}};
+const esHtml=f=>!f.enllac&&(/html/.test(f.mime||'')||/\.html?$/i.test(f.nom||''));
+// on = 'tema|alumne' (alumne buit = classe): diu de quina llista surt cada fitxer
+const matHTML=(L,on,del)=>(L||[]).length?L.map((f,k)=>`<li><span>${esHtml(f)?`<button type="button" class="lnkm" data-doc="${esc(on)}|${k}">📄 ${esc(f.nom)}</button>`:`<a href="${esc(urlOk(f.url))}" target="_blank" rel="noopener">${f.enllac?'🔗':/^image/.test(f.mime||'')?'🖼':'📄'} ${esc(f.nom)}</a>`}${f.rev&&!esHtml(f)?` <button type="button" class="btn sm ok" data-bo="${esc(on)}|${k}">✓ Dona per bo</button>`:''}${f.rev?' <span class="tme per-revisar">per revisar</span>':''}${del&&f.nota?`<span class="tmnota">${esc(f.nota)}</span>`:''}</span>${del?` <button type="button" class="btn sm" data-mdel="${k}" aria-label="Treu ${esc(f.nom)}">✕</button>`:''}</li>`).join(''):'<li class="buitf">Encara no n\'hi ha cap.</li>';
+const matDe=on=>{const [t,a,k]=on.split('|'),T=temaPer(t),L=T?(a?(adDe(T,a)||{}).mat:T.mat)||[]:[];return L[+k]||null};
+const lligaMat=b=>{b.querySelectorAll('[data-doc]').forEach(x=>x.onclick=()=>obreDoc(x.dataset.doc));b.querySelectorAll('[data-bo]').forEach(x=>x.onclick=()=>donaBo(x.dataset.bo))};
+function donaBo(on){const f=matDe(on);if(!f)return;delete f.rev;save();if($('dlgMat').open)pintaMat();if(D.ui.tab==='temari')construeixTemari();avisa(`«${f.nom}» donat per bo.`)}
+
+function construeixTemari(){
+  const ok=necessita('temariBox','g');if(!ok)return;const {g}=ok,L=temesDeGrup(g.id),PI=g.alumnes.map((al,i)=>({al,i})).filter(x=>teAdapt(x.al));
+  const nc=aLaCua();
+  let h=(nc?`<div class="tmcua"><span><b>${nc} encàrrec${nc>1?'s':''} a la cua.</b> Digues a Claude: «${ORDRE}». El resultat sortirà aquí, per revisar.</span><a class="btn sm" href="claude://claude.ai/new?q=${encodeURIComponent(ORDRE)}">Obre Claude ↗</a></div>`:'')+`<div class="panell tmpi"><h3>Alumnes amb adaptació (PI o altres mesures)</h3><div class="tmch">${PI.map(({al,i})=>`<button type="button" class="btn sm" data-perfil="${esc(al.id)}">${i+1}. ${esc(al.nom)} ${senseMesures(al)?'<span class="tme pendent">falten les mesures</span>':'✎'}</button>`).join('')||'<span class="tmbuit">Cap alumne d\'aquest grup en té.</span>'}
+    <select id="tmAfegeix" aria-label="Afegeix un alumne"><option value="">+ Afegeix un alumne…</option>${g.alumnes.map((al,i)=>teAdapt(al)?'':`<option value="${esc(al.id)}">${i+1}. ${esc(al.nom)}</option>`).join('')}</select></div></div>
+    <div class="bar"><button class="btn pri" id="bTemaNou">+ Tema nou</button></div>`;
+  h+=L.length?L.map(t=>`<article class="panell tema"><div class="tmcap"><div><h3>${esc(t.titol)}${t.gen&&t.gen.demanat?' '+xip('demanada').replace('>demanada','>material demanat'):''}</h3><div class="tmsub">${[t.trim?TRN[t.trim]+' trimestre':'',(t.grups||[]).map(id=>(D.grups.find(x=>x.id===id)||{}).nom).filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <div class="tmacc"><button class="btn sm pri" data-mat="${esc(t.id)}">✦ Material del tema</button><button class="btn sm" data-tedit="${esc(t.id)}">Edita</button><button class="btn sm del" data-tesb="${esc(t.id)}">Esborra</button></div></div>
+    <span class="confirma" id="ct-${esc(t.id)}">S'esborrarà el tema i la llista d'adaptacions. Els fitxers es queden al Drive. <button class="btn sm del" data-tsi="${esc(t.id)}">Sí, esborra'l</button><button class="btn sm" data-tno="${esc(t.id)}">No</button></span>
+    ${(t.text||'').trim()?`<p class="tmtxt">${esc(t.text.trim())}</p>`:''}
+    <ul class="fxl">${matHTML(t.mat,t.id+'|')}</ul>
+    ${PI.length?`<div class="tw2"><table class="llista tmt"><thead><tr><th>Alumne</th><th>Adaptació</th><th>Material</th><th></th></tr></thead><tbody>${PI.map(({al,i})=>{const x=adDe(t,al.id),e=estatDe(x);return `<tr><td>${i+1}. ${esc(al.nom)}</td><td>${xip(e)}</td><td><ul class="fxl">${x&&(x.mat||[]).length?matHTML(x.mat,t.id+'|'+al.id):''}</ul></td><td class="acc"><button class="btn sm" data-ad="${esc(t.id)}" data-al="${esc(al.id)}">✦ Adaptació</button></td></tr>`}).join('')}</tbody></table></div>`:''}</article>`).join('')
+    :'<div class="buit">Aquest grup encara no té temes. Prem <b>+ Tema nou</b>.</div>';
+  const b=$('temariBox');b.innerHTML=h;lligaMat(b);const on=(s,f)=>b.querySelectorAll(s).forEach(x=>x.onclick=()=>f(x));
+  $('bTemaNou').onclick=()=>obreTema(null);
+  $('tmAfegeix').onchange=e=>{if(e.target.value)obrePerfil(e.target.value)};
+  on('[data-perfil]',x=>obrePerfil(x.dataset.perfil));on('[data-tedit]',x=>obreTema(x.dataset.tedit));
+  on('[data-mat]',x=>obreMat(x.dataset.mat,null));on('[data-ad]',x=>obreMat(x.dataset.ad,x.dataset.al));
+  on('[data-tesb]',x=>$('ct-'+x.dataset.tesb).classList.add('on'));on('[data-tno]',x=>$('ct-'+x.dataset.tno).classList.remove('on'));
+  on('[data-tsi]',x=>{D.grups.forEach(k=>{if(k.temari)k.temari=k.temari.filter(t=>t.id!==x.dataset.tsi)});save();construeixTemari();avisa('Tema esborrat.')});
+  if($('dlgMat').open)pintaMat();
+}
+// en esborrar un grup, els temes que també són d'altres grups passen al primer que quedi
+function salvaTemes(g){(g.temari||[]).forEach(t=>{t.grups=(t.grups||[]).filter(x=>x!==g.id);const h=D.grups.find(x=>t.grups.includes(x.id));if(h){h.temari=h.temari||[];h.temari.push(t)}});
+  const ids=new Set(g.alumnes.map(a=>a.id));D.grups.forEach(x=>{if(x===g)return;(x.temari||[]).forEach(t=>{t.grups=(t.grups||[]).filter(y=>y!==g.id);Object.keys(t.ad||{}).forEach(k=>{if(ids.has(k))delete t.ad[k]})})})}
+
+// --- tema
+let tmId=null;
+function obreTema(id){const g=G();if(!g)return;tmId=id;const t=id?temaPer(id):{titol:'',trim:'',grups:[g.id],text:''};if(!t)return;
+  $('tmH').textContent=id?'Edita el tema':'Tema nou';$('tmTitol').value=t.titol;$('tmTrim').value=t.trim||'';$('tmText').value=t.text||'';missatge('tmMsg','');
+  $('tmGrups').innerHTML=D.grups.map(x=>`<label class="chk"><input type="checkbox" value="${esc(x.id)}" ${t.grups.includes(x.id)?'checked':''}> ${esc(x.nom)}</label>`).join('');
+  obreDlg('dlgTema');$('tmTitol').focus()}
+$('tmDesa').onclick=()=>{const titol=$('tmTitol').value.trim(),grups=[...$('tmGrups').querySelectorAll('input:checked')].map(x=>x.value);
+  if(!titol){missatge('tmMsg','Escriu el títol del tema.',true);return}if(!grups.length){missatge('tmMsg','Marca almenys un grup.',true);return}
+  let t=tmId?temaPer(tmId):null;if(!t){t={id:uid('t'),mat:[],ad:{}};const g=G();g.temari=g.temari||[];g.temari.push(t)}
+  t.titol=titol;t.grups=grups;t.text=$('tmText').value.trim();const tr=+$('tmTrim').value;if(tr)t.trim=tr;else delete t.trim;
+  save();$('dlgTema').close();construeixTemari();avisa('Tema desat.')};
+
+// --- mesures de l'alumne
+let pfId=null;
+function obrePerfil(alid){const x=alPer(alid);if(!x)return;pfId=alid;const a=x.al.adapt||{};
+  $('pfNom').textContent=`${x.i+1}. ${x.al.nom}`;$('pfCodi').textContent=codiDe(x.al);$('pfTxt').value=a.txt||'';
+  $('pfMes').innerHTML=MESURES.map(([k,t])=>`<label class="chk"><input type="checkbox" value="${k}" ${(a.mes||[]).includes(k)?'checked':''}> <span>${esc(t)}</span></label>`).join('');
+  $('pfTreu').hidden=!(x.al.adapt&&x.al.adapt.on);missatge('pfMsg',x.al.critInd&&!(a.on)?'Ja té criteris d\'avaluació individualitzats. Indica aquí com ha de ser el seu material.':'');obreDlg('dlgPerfil')}
+$('pfDesa').onclick=()=>{const x=alPer(pfId);if(!x)return;x.al.adapt={on:true,mes:[...$('pfMes').querySelectorAll('input:checked')].map(i=>i.value),txt:$('pfTxt').value.trim()};save();$('dlgPerfil').close();avisa('Mesures desades.')};
+$('pfTreu').onclick=()=>{const x=alPer(pfId);if(!x)return;delete x.al.adapt;save();$('dlgPerfil').close();avisa(x.al.critInd?'Mesures tretes. Continua a la llista perquè té criteris individualitzats.':'Mesures tretes. El material ja fet es conserva.')};
+$('dlgPerfil').addEventListener('close',()=>{if($('dlgMat').open)pintaMat();if(D.ui.tab==='temari')construeixTemari()});
+
+// --- material: encàrrec a Claude (el llegeix pel connector) i documents que en surten (alumne null = tota la classe)
+let mtT=null,mtA=null;
+const mtObj=crea=>{const t=temaPer(mtT);if(!t)return null;if(mtA)return adDe(t,mtA,crea);if(crea)t.gen=t.gen||{};return t.gen||null};
+const mtLlista=crea=>{const t=temaPer(mtT);if(!t)return [];if(mtA){const x=adDe(t,mtA,crea);return x?(x.mat=x.mat||[]):[]}return t.mat=t.mat||[]};
+function obreMat(tid,alid){const t=temaPer(tid);if(!t)return;mtT=tid;mtA=alid;const o=mtObj()||{};
+  $('mtTipus').innerHTML=Object.entries(TIPMAT).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');$('mtFormat').innerHTML=Object.entries(FORMAT).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+  $('mtTipus').value=TIPMAT[o.tipus]?o.tipus:'apunts';$('mtFormat').value=FORMAT[o.format]?o.format:'pdf';$('mtIndic').value=o.indic||'';$('mtNomE').value='';$('mtUrl').value='';$('mtMes2').open=false;missatge('mtMsg','');pintaMat();obreDlg('dlgMat')}
+function pintaMat(){const t=temaPer(mtT);if(!t){$('dlgMat').close();return}const x=mtA?alPer(mtA):null,al=x?x.al:null,o=mtObj()||{},falten=!!al&&senseMesures(al);
+  $('mtTit').textContent=t.titol;$('mtH').textContent=al?`✦ Adaptació · ${x.i+1}. ${al.nom}`:'✦ Material del tema';$('mtPerfil').hidden=!al;
+  if(al)$('mtMes').innerHTML=falten?'<span style="color:var(--kot)">Encara no has indicat com ha de ser. Posa-hi almenys una mesura per poder demanar l\'adaptació.</span>':[...mesuresDe(al),((al.adapt||{}).txt||'').trim()].filter(Boolean).map(m=>`<span class="chip">${esc(m)}</span>`).join(' ');
+  $('mtDemana').hidden=!!o.demanat;$('mtDemana').disabled=falten;$('mtCua').hidden=!o.demanat;['mtTipus','mtFormat','mtIndic'].forEach(i=>$(i).disabled=!!o.demanat);
+  if(o.demanat)$('mtCuaT').innerHTML=`<b>A la cua</b> des del ${esc(horaDe(o.demanat))}. Digues a Claude: «${ORDRE}».`;
+  $('mtFx').innerHTML=matHTML(mtLlista(),`${mtT}|${mtA||''}`,true);lligaMat($('mtFx'));
+  $('mtFx').querySelectorAll('[data-mdel]').forEach(b=>b.onclick=async()=>{const f=mtLlista(true).splice(+b.dataset.mdel,1)[0];save();pintaMat();missatge('mtMsg',f.enllac?`Enllaç «${f.nom}» tret.`:`«${f.nom}» tret. El fitxer va a la paperera del Drive.`);if(f.id&&!f.enllac){try{await crida({accio:'esborraFitxer',id:f.id})}catch(e){}}});
+}
+const mtDesaOp=()=>{const o=mtObj(true);if(!o)return;o.tipus=$('mtTipus').value;o.format=$('mtFormat').value;o.indic=$('mtIndic').value;save()};
+['mtTipus','mtFormat'].forEach(i=>$(i).onchange=mtDesaOp);$('mtIndic').oninput=mtDesaOp;
+$('mtEdita').onclick=()=>obrePerfil(mtA);
+$('mtDemana').onclick=async()=>{if(!connectat()){missatge('mtMsg','⚠ Per demanar-ho a Claude cal connectar el Google Sheets a ⚙ Dades.',true);return}
+  mtDesaOp();const o=mtObj(true);if(!o)return;o.demanat=new Date().toISOString();if(mtA){const x=alPer(mtA);if(x)codiDe(x.al)}save();pintaMat();missatge('mtMsg','Desant l\'encàrrec…');
+  clearTimeout(syT);await sincronitza();missatge('mtMsg',hashD()===SY.hash?'✓ Encàrrec desat.':'L\'encàrrec encara s\'està desant: espera el ✓ de dalt abans d\'avisar Claude.',hashD()!==SY.hash)};
+$('mtTreuCua').onclick=()=>{const o=mtObj();if(o)delete o.demanat;save();pintaMat();missatge('mtMsg','Encàrrec cancel·lat.')};
+$('mtPuja').onclick=()=>{if(!connectat()){missatge('mtMsg','⚠ '+errFitxer(new Error('sheets')),true);return}$('fMt').value='';$('fMt').click()};
+$('fMt').onchange=async()=>{const fs=[...$('fMt').files],t=temaPer(mtT);if(!fs.length||!t)return;const T=mtT,Al=mtA,x=Al?alPer(Al):null,g=x?x.g:G(),tmp=mtLlista().slice(),n=tmp.length;$('mtPuja').disabled=true;let err=null;
+  try{await pujaFitxers(fs,['Temari',netNom(g.nivell||g.nom)+(g.assignatura?' '+netNom(g.assignatura):''),netNom(t.titol)],`${x?codiDe(x.al)+' · ':''}${netNom(t.titol)}`,tmp,s=>missatge('mtMsg',s))}catch(e){err=e}
+  const t2=temaPer(T),nous=tmp.slice(n);if(t2&&nous.length){const L=Al?(adDe(t2,Al,true).mat=adDe(t2,Al,true).mat||[]):(t2.mat=t2.mat||[]);L.push(...nous);save()}
+  $('mtPuja').disabled=false;if(mtT===T&&mtA===Al)pintaMat();
+  if(err)missatge('mtMsg',`⚠ ${nous.length?nous.length+' desats; ':''}${errFitxer(err)}`,true);else missatge('mtMsg',`✓ ${nous.length} fitxer${nous.length>1?'s':''} al Drive.`)};
+$('mtAfegeix').onclick=()=>{const u=urlOk($('mtUrl').value.trim());if(!u){missatge('mtMsg','⚠ L\'enllaç ha de començar per https://',true);return}
+  mtLlista(true).push({nom:$('mtNomE').value.trim()||TIPMAT[$('mtTipus').value]||'Enllaç',url:u,enllac:true});save();$('mtUrl').value='';$('mtNomE').value='';pintaMat();missatge('mtMsg','✓ Enllaç desat.')};
+$('dlgMat').addEventListener('close',()=>{if(D.ui.tab==='temari')construeixTemari()});
+$('dlgAdapt').onclick=()=>{const al=G().alumnes[dlgI];$('dlgAl').close();mostra('temari');obrePerfil(al.id)};
+
+// --- visor: el document s'obre aïllat (sandbox) i no pot llegir res del quadern
+let docOn=null,docTxt='';
+const marcDoc=h=>{const v=$('dcFr'),f=v.cloneNode(false);f.removeAttribute('srcdoc');if(h)f.srcdoc=h;v.replaceWith(f)}; // marc nou cada cop
+async function obreDoc(on){const f=matDe(on);if(!f)return;docOn=on;docTxt='';$('dcNom').textContent=f.nom;$('dcNota').textContent=f.nota||'';$('dcNota').hidden=!f.nota;$('dcBo').hidden=!f.rev;marcDoc('');$('dcPrint').disabled=$('dcBaixa').disabled=true;missatge('dcMsg','Obrint…');obreDlg('dlgDoc');
+  try{const j=await crida({accio:'baixaFitxer',id:f.id});if(docOn!==on)return;if(!j.ok)throw new Error(j.error);docTxt=j.text;marcDoc(docTxt+"<script>addEventListener('message',e=>{if(e.data==='quadern-imprimeix')print()})<\/script>");$('dcPrint').disabled=$('dcBaixa').disabled=false;missatge('dcMsg','')}
+  catch(e){if(docOn===on)missatge('dcMsg',e.message==='accio'?'⚠ Cal actualitzar l\'Apps Script del Sheets.':e.message==='no trobat'?'⚠ No trobo el fitxer al Drive.':'⚠ '+errTxt(e),true)}}
+$('dcPrint').onclick=()=>$('dcFr').contentWindow.postMessage('quadern-imprimeix','*');
+$('dcBaixa').onclick=()=>baixa(new Blob([docTxt],{type:'text/html;charset=utf-8'}),netNom($('dcNom').textContent).replace(/\.html?$/i,'')+'.html');
+$('dcBo').onclick=()=>{donaBo(docOn);$('dcBo').hidden=true;missatge('dcMsg','✓ Donat per bo.')};
+$('dlgDoc').addEventListener('close',()=>{docOn=null;docTxt='';marcDoc('')});
 
 /* ====================== ⚙ DADES ====================== */
 function construeixDades(){pintaSeg();pintaRegClaude();$('cfgInst').value=D.cfg.institut||'';$('cfgProf').value=D.cfg.professor||'';$('cfgCurs').value=D.cfg.curs||'';$('syUrl').value=SY.url||'';$('syClau').value=SY.token||'';pintaSyInfo()}
@@ -1846,11 +2033,15 @@ function desferTxt(r){const d=r.desfer||{};
   if(d.tipus==='notes')return 'Les notes i el comentari d\'aquest alumne tornaran a ser els d\'abans del canvi.';
   if(d.tipus==='rubrica')return 'La rúbrica tornarà a ser l\'anterior.';
   if(d.tipus==='edita')return 'La data, el trimestre, el pes, el títol i les competències tornaran a ser els d\'abans.';
+  if(d.tipus==='material')return 'El document es traurà del tema. El fitxer es queda al Drive.';
+  if(d.tipus==='tema')return 'S\'esborrarà el tema amb el seu material.';
   if(d.tipus==='criteris')return 'Els criteris de qualificació del grup i l\'apartat de cada activitat tornaran a ser els d\'abans.';
   return 'Es desfarà aquest canvi.'}
 function desfes(r){const d=r.desfer||{},a=D.acts.find(x=>x.id===d.act);
   if(d.tipus==='criteris'){const g=D.grups.find(x=>x.id===d.grup);if(!g)throw new Error('el grup ja no existeix');const ab=d.abans||{};if(ab.crit)g.crit=ab.crit;else delete g.crit;
     Object.entries(ab.cats||{}).forEach(([aid,c])=>{const x=D.acts.find(y=>y.id===aid);if(!x)return;x.cat=x.cat||{};if(c)x.cat[g.id]=c;else delete x.cat[g.id]});return}
+  if(d.tipus==='tema'){D.grups.forEach(g=>{if(g.temari)g.temari=g.temari.filter(t=>t.id!==d.tema)});return}
+  if(d.tipus==='material'){const t=temaPer(d.tema);if(!t)throw new Error('el tema ja no existeix');const x=d.al?adDe(t,d.al):t;if(!x)return;x.mat=(x.mat||[]).filter(f=>!(d.ks||[]).includes(f.k));if(d.demanat){const o=d.al?x:(t.gen=t.gen||{});o.demanat=d.demanat}return}
   if(d.tipus==='crea'){D.acts=D.acts.filter(x=>x.id!==d.act);delete D.regs[d.act];return}
   if(!a)throw new Error('l\'activitat ja no existeix');
   if(d.tipus==='notes'){const ab=d.abans||{};if(ab.nou){if(D.regs[a.id]){const f=(D.regs[a.id][d.al]||{}).fitxers;delete D.regs[a.id][d.al];if(f&&f.length)reg(a.id,d.al,true).fitxers=f}}else{const rg=reg(a.id,d.al,true);rg.p=JSON.parse(JSON.stringify(ab.p||{}));rg.com=ab.com||'';rg.obs=ab.obs||'';rg.np=!!ab.np}return}
